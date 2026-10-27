@@ -1,1 +1,1 @@
-# GUOYOUQISHABI
+# Cotra - 旅行结伴助手

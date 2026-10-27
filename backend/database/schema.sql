@@ -1,0 +1,12 @@
+CREATE DATABASE Cotra
+    CHARACTER SET utf8mb4;
+
+USE Cotra;
+
+CREATE TABLE users (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    username VARCHAR(32) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    create_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT username_unique UNIQUE (username)
+);
