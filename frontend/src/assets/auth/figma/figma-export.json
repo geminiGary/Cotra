@@ -1,0 +1,79 @@
+{
+  "fileKey": "vwQUTjHosZQdmw2FkGCfuh",
+  "frames": {
+    "register": "6:21",
+    "login": "13:132"
+  },
+  "canvas": {
+    "width": 1536,
+    "height": 1024
+  },
+  "source": "Downloaded from Figma get_design_context exports, not the original project artwork.",
+  "files": [
+    {
+      "name": "brand-mark.svg",
+      "sha256": "7b6c82f9ba3ec77f160e9b7bdbe5e70a7b4a54500c8cd6dd217cd2c410c61044",
+      "bytes": 766
+    },
+    {
+      "name": "button-surface.svg",
+      "sha256": "ad23817c743956221fbf0ae54ecb9f781b88ab4ae480a138eab95b9d9eed06c2",
+      "bytes": 17149
+    },
+    {
+      "name": "eye.svg",
+      "sha256": "2eb905d040f9b8a3348bc1268785e1fbd6760993a94f1fff995749677377aa9f",
+      "bytes": 869
+    },
+    {
+      "name": "input-border-fine.svg",
+      "sha256": "e29f187d709ef4edd7814751de889d85caaf7ae7e246e3b8d4fcc3b6c969e8ea",
+      "bytes": 495
+    },
+    {
+      "name": "input-border.svg",
+      "sha256": "2fa9547ae40c6a6085e857fa2eaf7ba910c8407d2edf939b049f32b3ce2a4789",
+      "bytes": 548
+    },
+    {
+      "name": "input-fibers.svg",
+      "sha256": "d3ae16aba784af6c07b4a303e9ec51b70db7f5735ebb9e5fcd90c238a0e62525",
+      "bytes": 8444
+    },
+    {
+      "name": "input-fill.svg",
+      "sha256": "ba8a7770e17795b8026107647d5ef3931b760d59ea193e4bbd93b8a3fc0dec5d",
+      "bytes": 324
+    },
+    {
+      "name": "input-left.svg",
+      "sha256": "1b0384e4fbff3b6639437035299e2202e5c4e0034110f54c575063c01d948017",
+      "bytes": 252
+    },
+    {
+      "name": "input-paper.png",
+      "sha256": "8afd5e193ceaf3dca0e108ad1a5178e5b1b85ef78d10b609472d761ce47edb80",
+      "bytes": 40682
+    },
+    {
+      "name": "input-pencil.svg",
+      "sha256": "06f7ffe3c9ee566205cbf6e77e433b90b14de17aef399112caabfe69a5f8a0a8",
+      "bytes": 2845
+    },
+    {
+      "name": "input-right.svg",
+      "sha256": "117f722d24082e3029d11b5c4dd8477cecacd48d039ff8963583665c0c97fe53",
+      "bytes": 246
+    },
+    {
+      "name": "input-yellow.svg",
+      "sha256": "5e07e88c75e439d85d15ea623b787fa24b7672942df334dccb68057e3b164645",
+      "bytes": 240
+    },
+    {
+      "name": "travel-background.png",
+      "sha256": "0fe4e3d7ea0d3fb5bd758b9b57ae47a4904b8768ec98f936a5c20bb86d2893f7",
+      "bytes": 2203025
+    }
+  ]
+}

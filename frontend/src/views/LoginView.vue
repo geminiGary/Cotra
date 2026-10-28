@@ -119,10 +119,10 @@ function switchMode() {
           <CollageInput v-model="regForm.username" label="用户名" autocomplete="username" :disabled="loading" />
         </el-form-item>
         <el-form-item label="密码" prop="password">
-          <CollageInput v-model="regForm.password" label="密码" variant="password" password autocomplete="new-password" :disabled="loading" />
+          <CollageInput v-model="regForm.password" label="密码" password autocomplete="new-password" :disabled="loading" />
         </el-form-item>
         <el-form-item label="确认密码" prop="confirm">
-          <CollageInput v-model="regForm.confirm" label="确认密码" variant="confirm" password autocomplete="new-password" :disabled="loading" />
+          <CollageInput v-model="regForm.confirm" label="确认密码" password autocomplete="new-password" :disabled="loading" />
         </el-form-item>
         <CollageButton :loading="loading" :disabled="checkingSession">注册</CollageButton>
       </el-form>
@@ -132,7 +132,7 @@ function switchMode() {
           <CollageInput v-model="loginForm.username" label="用户名" autocomplete="username" :disabled="loading" />
         </el-form-item>
         <el-form-item label="密码" prop="password">
-          <CollageInput v-model="loginForm.password" label="密码" variant="password" password autocomplete="current-password" :disabled="loading" />
+          <CollageInput v-model="loginForm.password" label="密码" password autocomplete="current-password" :disabled="loading" />
         </el-form-item>
         <CollageButton :loading="loading" :disabled="checkingSession">登录</CollageButton>
       </el-form>
@@ -144,21 +144,18 @@ function switchMode() {
 </template>
 
 <style scoped>
-.auth-form-panel { position: relative; width: 100%; color: #111a37; font-family: 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif; }
+.auth-form-panel { position: relative; width: 456px; color: var(--cotra-color-ink); font-family: var(--auth-font); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.auth-form-panel :deep(.el-form-item) { margin-bottom: 22px; }
-.auth-form-panel :deep(.el-form-item__label) { height: auto; margin: 0 0 6px 20px; padding: 0; color: #111a37; font-size: clamp(20px, 1.45vw, 24px); line-height: 1.4; font-weight: 700; letter-spacing: .08em; }
-.auth-form-panel :deep(.el-form-item__content) { min-width: 0; line-height: normal; }
+.auth-form-panel :deep(.el-form) { width: 456px; }
+.auth-form-panel :deep(.el-form-item) { display: flex; flex-direction: column; width: 456px; height: 107px; margin: 0 0 22px; }
+.auth-form-panel :deep(.el-form-item:last-of-type) { margin-bottom: 23px; }
+.auth-form-panel :deep(.el-form-item__label) { display: block; flex: none; width: 456px; height: 32px; margin: 0; padding: 0 0 0 22px; color: var(--cotra-color-ink); font-family: var(--auth-font); font-size: 22px; font-weight: 700; line-height: 20px; letter-spacing: .6px; }
+.auth-form-panel :deep(.el-form-item__content) { display: block; flex: none; width: 456px; height: 75px; min-width: 0; line-height: normal; }
 .auth-form-panel :deep(.el-form-item__error) { left: 24px; padding-top: 3px; color: #ad3931; font-size: 12px; }
-.mode-link { display: block; width: fit-content; margin: 21px auto 0; padding: 3px 12px; border: 0; background: none; color: #0042f6; font: inherit; font-size: clamp(20px, 1.5vw, 24px); line-height: 1.5; font-weight: 700; letter-spacing: .05em; cursor: pointer; }
+.mode-link { display: flex; align-items: flex-start; justify-content: center; width: 423px; height: 34px; margin: 23px 12px 0 21px; padding: 0; border: 0; background: none; color: var(--cotra-color-link); font-family: var(--auth-font); font-size: 24px; font-weight: 700; line-height: 24px; letter-spacing: .6px; text-align: center; cursor: pointer; }
 .mode-link:hover { color: #092ba1; }
-.mode-link:focus-visible { outline: 2px solid #064bf2; outline-offset: 3px; border-radius: 4px; }
+.mode-link:focus-visible { outline: 2px solid var(--cotra-color-link); outline-offset: 3px; border-radius: 4px; }
 .mode-link:disabled { cursor: wait; opacity: .5; }
-.session-note { position: absolute; top: -40px; left: 18px; right: 18px; margin: 0; color: #6e7892; font-size: 13px; line-height: 1.5; text-align: center; }
+.session-note { position: absolute; top: -24px; left: 18px; right: 18px; margin: 0; color: #6e7892; font-size: 13px; line-height: 18px; text-align: center; }
 .session-error { top: auto; bottom: -51px; padding: 6px 8px; color: #8b4b25; background: rgb(255 251 239 / 90%); border-radius: 4px; }
-@media (max-width: 760px) {
-  .auth-form-panel :deep(.el-form-item) { margin-bottom: 24px; }
-  .auth-form-panel :deep(.el-form-item__label) { font-size: 19px; margin-left: 18px; }
-  .mode-link { font-size: 20px; }
-}
 </style>

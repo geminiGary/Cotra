@@ -1,194 +1,125 @@
 <script setup>
-import brandImage from '@/assets/auth/brand.png'
-import travelersImage from '@/assets/auth/travelers.png'
-import coastImage from '@/assets/auth/coast.png'
+import { computed, onBeforeUnmount, onMounted, reactive } from 'vue'
+import backgroundImage from '@/assets/auth/figma/travel-background.png'
+import brandMark from '@/assets/auth/figma/brand-mark.svg'
 
-const sceneImages = {
-  '--auth-brand-image': `url("${brandImage}")`,
-  '--auth-travelers-image': `url("${travelersImage}")`,
-  '--auth-coast-image': `url("${coastImage}")`
+const viewport = reactive({ width: window.innerWidth, height: window.innerHeight })
+
+// Keep the Figma 1536 × 1024 composition proportional. On narrow screens,
+// crop surrounding artwork while preserving a readable form.
+const sceneStyle = computed(() => {
+  const scale = Math.max(viewport.width / 1536, Math.min(.85, (viewport.width - 32) / 456))
+  const compact = Math.max(0, Math.min(1, (1305.6 - viewport.width) / 537.6))
+  const offsetY = (32 - 149 * scale) * compact
+  return {
+    '--auth-scale': scale,
+    '--auth-offset-x': `${(viewport.width - 1536 * scale) / 2 - 52 * scale * compact}px`,
+    '--auth-offset-y': `${offsetY}px`,
+    '--auth-scene-height': `${Math.max(viewport.height, 1024 * scale + offsetY)}px`
+  }
+})
+function updateViewport() {
+  viewport.width = window.innerWidth
+  viewport.height = window.innerHeight
 }
+onMounted(() => window.addEventListener('resize', updateViewport, { passive: true }))
+onBeforeUnmount(() => window.removeEventListener('resize', updateViewport))
 </script>
 
 <template>
-  <main class="auth-scene" :style="sceneImages">
-    <div class="auth-scene__paper" aria-hidden="true" />
-    <div class="auth-scene__scrap" aria-hidden="true" />
-    <div class="auth-scene__sun" aria-hidden="true" />
-    <div class="auth-scene__travelers" aria-hidden="true" />
-    <div class="auth-scene__coast" aria-hidden="true" />
-    <div class="auth-scene__content">
-      <div class="auth-scene__brand" role="img" aria-label="Cotra" />
+  <main class="auth-scene" :style="sceneStyle">
+    <div class="auth-scene__canvas">
+      <img class="auth-scene__artwork" :src="backgroundImage" width="1536" height="1024" alt="" aria-hidden="true" fetchpriority="high" />
+      <div class="auth-scene__brand" role="img" aria-label="Cotra">
+        <img class="auth-scene__mark" :src="brandMark" width="108" height="116" alt="" aria-hidden="true" />
+        <span class="auth-scene__wordmark" aria-hidden="true">Cotra</span>
+      </div>
       <div class="auth-scene__form"><slot /></div>
     </div>
   </main>
 </template>
 
+<style>
+@font-face {
+  font-family: 'Noto Sans SC';
+  src: url('@/assets/auth/figma/fonts/noto-sans-sc-700.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url('@/assets/auth/figma/fonts/poppins-800.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+}
+</style>
+
 <style scoped>
 .auth-scene {
+  --auth-font: 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --cotra-color-paper: #fbf9f4;
+  --cotra-color-ink: #0e1a42;
+  --cotra-color-link: #0242fa;
+  --cotra-color-logo: #050505;
   position: relative;
   isolation: isolate;
-  min-height: 100vh;
+  width: 100%;
+  height: var(--auth-scene-height);
   min-height: 100svh;
   overflow: hidden;
-  color: #101a3d;
-  background: #fffdf7;
+  color: var(--cotra-color-ink);
+  background: var(--cotra-color-paper);
+  font-family: var(--auth-font);
 }
-
-.auth-scene__paper,
-.auth-scene__scrap,
-.auth-scene__sun,
-.auth-scene__travelers,
-.auth-scene__coast,
+.auth-scene__canvas {
+  position: absolute;
+  top: var(--auth-offset-y);
+  left: var(--auth-offset-x);
+  width: 1536px;
+  height: 1024px;
+  transform: scale(var(--auth-scale));
+  transform-origin: top left;
+}
+.auth-scene__artwork {
+  position: absolute;
+  inset: 0;
+  display: block;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+}
 .auth-scene__brand {
   position: absolute;
-  pointer-events: none;
-  background-repeat: no-repeat;
-  mix-blend-mode: multiply;
-}
-
-/* Only the empty left portion of the original PNG is used for paper texture. */
-.auth-scene__paper {
-  inset: 0;
-  z-index: -1;
-  background-image: var(--auth-coast-image);
-  background-size: 300% 100%;
-  background-position: 15% center;
-}
-
-/* Crop the supplied logo without changing the PNG or keeping its white margins. */
-.auth-scene__brand {
-  position: relative;
-  flex: none;
-  width: clamp(260px, 23vw, 330px);
-  aspect-ratio: 935 / 252;
-  background-image: var(--auth-brand-image);
-  background-size: 164.278% 609.524%;
-  background-position: 52.413% 49.844%;
-}
-
-.auth-scene__scrap {
-  top: 8.3vh;
-  left: -3vw;
-  width: 17.5vw;
-  height: 7.3vw;
-  background-image: var(--auth-travelers-image);
-  background-size: 1280% 1616.842%;
-  background-position: 9.181% 14.573%;
-  clip-path: polygon(0 0, 22% 8%, 38% 29%, 54% 13%, 75% 35%, 94% 55%, 100% 71%, 67% 82%, 46% 98%, 0 91%);
-}
-
-.auth-scene__sun {
-  z-index: 0;
-  top: 15.35vh;
-  left: 14.25vw;
-  width: 12.5vw;
-  aspect-ratio: 125 / 123;
-  background-image: var(--auth-coast-image);
-  background-size: 1228.8% 1248.78%;
-  background-position: 87.668% 8.351%;
-}
-
-.auth-scene__travelers {
-  z-index: 0;
-  left: -9vw;
-  bottom: -3.6vw;
-  width: 51vw;
-  height: 58.5vw;
-  background-image: var(--auth-travelers-image);
-  background-size: 100% 100%;
-  clip-path: inset(6% 4.5% 5.5% 4.7%);
-}
-
-.auth-scene__coast {
-  z-index: 0;
-  top: 0;
-  right: 0;
-  width: 64vw;
-  height: 100%;
-  background-image: var(--auth-coast-image);
-  background-size: 100% 106%;
-  background-position: right top;
-}
-
-.auth-scene__content {
-  position: relative;
-  /* 让 Logo 与页面纸纹直接混合，避免父层隔离后出现白色底块。 */
+  top: 149px;
+  left: 613px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: clamp(30px, 4svh, 44px);
-  width: min(420px, calc(100% - 48px));
-  min-height: 100svh;
-  margin-inline: auto;
-  padding-block: clamp(48px, 7svh, 80px);
+  gap: 30px;
+  width: 414px;
+  height: 120px;
 }
-
+.auth-scene__mark {
+  display: block;
+  flex: none;
+  max-width: none;
+  /* The exported SVG already contains Figma's 64% opacity. */
+}
+.auth-scene__wordmark {
+  flex: none;
+  color: var(--cotra-color-logo);
+  font-family: 'Poppins', sans-serif;
+  font-size: 96px;
+  font-weight: 800;
+  line-height: 120px;
+  letter-spacing: -1.6px;
+  white-space: nowrap;
+}
 .auth-scene__form {
-  width: 100%;
-  min-height: 500px;
-}
-
-@media (max-width: 1100px) {
-  .auth-scene__travelers {
-    left: -22vw;
-    width: 66vw;
-    height: 72vw;
-  }
-
-}
-
-@media (max-width: 760px) {
-  .auth-scene__scrap { display: none; }
-  .auth-scene__brand { width: 220px; }
-
-  .auth-scene__content {
-    width: min(420px, calc(100% - 40px));
-    gap: 32px;
-    padding-block: 48px 80px;
-  }
-
-  .auth-scene__form { min-height: 0; }
-
-  .auth-scene__travelers {
-    left: -58vw;
-    bottom: -4vw;
-    width: 115vw;
-    height: 115vw;
-    opacity: 0.2;
-  }
-
-  .auth-scene__coast {
-    right: -52vw;
-    width: 130vw;
-    opacity: 0.22;
-  }
-
-  .auth-scene__sun {
-    top: 72px;
-    left: auto;
-    right: 28px;
-    width: 76px;
-    opacity: 0.7;
-  }
-}
-
-@media (max-width: 380px) {
-  .auth-scene__brand { width: 200px; }
-
-  .auth-scene__content {
-    width: calc(100% - 32px);
-  }
-}
-@media (max-height: 700px) {
-  .auth-scene__content {
-    justify-content: flex-start;
-    gap: 24px;
-    padding-block: 28px 72px;
-  }
-
-  .auth-scene__brand { width: 220px; }
-  .auth-scene__form { min-height: 0; }
+  position: absolute;
+  top: 297px;
+  left: 592px;
+  width: 456px;
 }
 </style>
