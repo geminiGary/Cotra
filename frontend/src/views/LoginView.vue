@@ -1,117 +1,164 @@
 <script setup>
-import { reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
 import { register } from '@/api/user'
+import AuthScene from '@/components/auth/AuthScene.vue'
+import CollageInput from '@/components/auth/CollageInput.vue'
+import CollageButton from '@/components/auth/CollageButton.vue'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 
-const tab = ref('login')
+const isRegister = computed(() => route.name === 'register')
 const loading = ref(false)
+const checkingSession = ref(false)
+const sessionError = ref('')
 const loginRef = ref()
 const regRef = ref()
-
 const loginForm = reactive({ username: '', password: '' })
-const regForm = reactive({ username: '', password: '', confirm: '', nickname: '' })
+const regForm = reactive({ username: '', password: '', confirm: '' })
 
-const loginRules = {
-  username: [{ required: true, message: '请输入账号', trigger: 'blur' }],
-  password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
-}
+onMounted(async () => {
+  if (userStore.sessionChecked) return
+  checkingSession.value = true
+  try {
+    await userStore.fetchCurrentUser()
+    if (userStore.isLogin) await router.replace('/profile')
+  } catch {
+    userStore.clearSession()
+    sessionError.value = '暂时无法连接服务器'
+  } finally {
+    checkingSession.value = false
+  }
+})
+
+const usernameRules = [{
+  validator: (rule, value, callback) => {
+    const username = value.trim()
+    if (!username) return callback(new Error('请输入用户名'))
+    if (Array.from(username).length > 32) return callback(new Error('账号最多32个字符'))
+    callback()
+  },
+  trigger: 'blur'
+}]
+const passwordRules = [{
+  validator: (rule, value, callback) => {
+    const bytes = new TextEncoder().encode(value).length
+    if (bytes < 4 || bytes > 72) return callback(new Error('密码长度不符合要求'))
+    callback()
+  },
+  trigger: 'blur'
+}]
+const loginRules = { username: usernameRules, password: passwordRules }
 const regRules = {
-  username: [
-    { required: true, message: '请输入账号', trigger: 'blur' },
-    { min: 3, max: 20, message: '长度 3-20 位', trigger: 'blur' }
-  ],
-  password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 6, message: '至少 6 位', trigger: 'blur' }
-  ],
-  confirm: [
-    { required: true, message: '请再次输入密码', trigger: 'blur' },
-    {
-      validator: (r, v, cb) => (v === regForm.password ? cb() : cb(new Error('两次密码不一致'))),
-      trigger: 'blur'
-    }
-  ],
-  nickname: [{ required: true, message: '请输入昵称', trigger: 'blur' }]
+  ...loginRules,
+  confirm: [{
+    validator: (rule, value, callback) => value === regForm.password
+      ? callback() : callback(new Error('两次密码不一致')),
+    trigger: 'blur'
+  }]
 }
 
 async function onLogin() {
-  await loginRef.value.validate()
+  if (loading.value || checkingSession.value) return
   loading.value = true
   try {
+    const valid = await loginRef.value.validate().catch(() => false)
+    if (!valid) return
+    sessionError.value = ''
     await userStore.login(loginForm)
+    loginForm.password = ''
     ElMessage.success('欢迎回来')
-    router.replace(route.query.redirect || '/trips')
+    // 当前只开放账号页，不使用任意外部地址作为登录后跳转目标。
+    const redirect = route.query.redirect === '/profile' ? route.query.redirect : '/profile'
+    await router.replace(redirect)
+  } catch {
+    // 后端错误由请求层显示，保留表单供用户重试。
   } finally {
     loading.value = false
   }
 }
 
 async function onRegister() {
-  await regRef.value.validate()
+  if (loading.value || checkingSession.value) return
   loading.value = true
   try {
-    await register({ username: regForm.username, password: regForm.password, nickname: regForm.nickname })
+    const valid = await regRef.value.validate().catch(() => false)
+    if (!valid) return
+    sessionError.value = ''
+    await register({ username: regForm.username, password: regForm.password })
     ElMessage.success('注册成功，请登录')
     loginForm.username = regForm.username
-    tab.value = 'login'
+    loginForm.password = ''
+    regForm.password = ''
+    regForm.confirm = ''
+    await router.replace('/login')
+  } catch {
+    // 重复账号等错误由请求层显示，不切换到登录页。
   } finally {
     loading.value = false
   }
 }
+function switchMode() {
+  if (loading.value || checkingSession.value) return
+  router.replace(isRegister.value ? '/login' : '/register')
+}
 </script>
 
 <template>
-  <div class="login-page">
-    <el-card class="card" shadow="always">
-      <h1 class="brand">CoTra</h1>
-      <p class="sub">记录你走过的每一段路</p>
+  <AuthScene>
+    <section class="auth-form-panel" :aria-label="isRegister ? '创建 Cotra 账号' : '登录 Cotra'">
+      <h1 class="visually-hidden">{{ isRegister ? '创建 Cotra 账号' : '登录 Cotra' }}</h1>
+      <p v-if="checkingSession" class="session-note" role="status">正在确认登录…</p>
 
-      <el-tabs v-model="tab" stretch>
-        <el-tab-pane label="登录" name="login">
-          <el-form ref="loginRef" :model="loginForm" :rules="loginRules" label-position="top" @keyup.enter="onLogin">
-            <el-form-item label="账号" prop="username">
-              <el-input v-model="loginForm.username" placeholder="账号" :prefix-icon="'User'" />
-            </el-form-item>
-            <el-form-item label="密码" prop="password">
-              <el-input v-model="loginForm.password" type="password" show-password placeholder="密码" :prefix-icon="'Lock'" />
-            </el-form-item>
-            <el-button type="primary" class="submit" :loading="loading" @click="onLogin">登 录</el-button>
-          </el-form>
-        </el-tab-pane>
+      <el-form v-if="isRegister" key="register" ref="regRef" :model="regForm" :rules="regRules" label-position="top" @submit.prevent="onRegister">
+        <el-form-item label="用户名" prop="username">
+          <CollageInput v-model="regForm.username" label="用户名" autocomplete="username" :disabled="loading" />
+        </el-form-item>
+        <el-form-item label="密码" prop="password">
+          <CollageInput v-model="regForm.password" label="密码" variant="password" password autocomplete="new-password" :disabled="loading" />
+        </el-form-item>
+        <el-form-item label="确认密码" prop="confirm">
+          <CollageInput v-model="regForm.confirm" label="确认密码" variant="confirm" password autocomplete="new-password" :disabled="loading" />
+        </el-form-item>
+        <CollageButton :loading="loading" :disabled="checkingSession">注册</CollageButton>
+      </el-form>
 
-        <el-tab-pane label="注册" name="register">
-          <el-form ref="regRef" :model="regForm" :rules="regRules" label-position="top">
-            <el-form-item label="账号" prop="username">
-              <el-input v-model="regForm.username" placeholder="登录账号" />
-            </el-form-item>
-            <el-form-item label="昵称" prop="nickname">
-              <el-input v-model="regForm.nickname" placeholder="展示给同伴的名字" />
-            </el-form-item>
-            <el-form-item label="密码" prop="password">
-              <el-input v-model="regForm.password" type="password" show-password placeholder="至少 6 位" />
-            </el-form-item>
-            <el-form-item label="确认密码" prop="confirm">
-              <el-input v-model="regForm.confirm" type="password" show-password @keyup.enter="onRegister" />
-            </el-form-item>
-            <el-button type="primary" class="submit" :loading="loading" @click="onRegister">注 册</el-button>
-          </el-form>
-        </el-tab-pane>
-      </el-tabs>
-    </el-card>
-  </div>
+      <el-form v-else key="login" ref="loginRef" :model="loginForm" :rules="loginRules" label-position="top" @submit.prevent="onLogin">
+        <el-form-item label="用户名" prop="username">
+          <CollageInput v-model="loginForm.username" label="用户名" autocomplete="username" :disabled="loading" />
+        </el-form-item>
+        <el-form-item label="密码" prop="password">
+          <CollageInput v-model="loginForm.password" label="密码" variant="password" password autocomplete="current-password" :disabled="loading" />
+        </el-form-item>
+        <CollageButton :loading="loading" :disabled="checkingSession">登录</CollageButton>
+      </el-form>
+
+      <button class="mode-link" type="button" :disabled="loading || checkingSession" @click="switchMode">{{ isRegister ? '去登录' : '去注册' }}</button>
+      <p v-if="sessionError" class="session-note session-error" role="alert">{{ sessionError }}</p>
+    </section>
+  </AuthScene>
 </template>
 
 <style scoped>
-.login-page { height: 100vh; display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(135deg, #4b6cb7 0%, #182848 100%); }
-.card { width: 400px; padding: 8px 12px 20px; }
-.brand { text-align: center; margin: 8px 0 4px; letter-spacing: 3px; }
-.sub { text-align: center; color: #909399; font-size: 13px; margin: 0 0 12px; }
-.submit { width: 100%; margin-top: 6px; }
+.auth-form-panel { position: relative; width: 100%; color: #111a37; font-family: 'Microsoft YaHei', 'PingFang SC', system-ui, sans-serif; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.auth-form-panel :deep(.el-form-item) { margin-bottom: 22px; }
+.auth-form-panel :deep(.el-form-item__label) { height: auto; margin: 0 0 6px 20px; padding: 0; color: #111a37; font-size: clamp(20px, 1.45vw, 24px); line-height: 1.4; font-weight: 700; letter-spacing: .08em; }
+.auth-form-panel :deep(.el-form-item__content) { min-width: 0; line-height: normal; }
+.auth-form-panel :deep(.el-form-item__error) { left: 24px; padding-top: 3px; color: #ad3931; font-size: 12px; }
+.mode-link { display: block; width: fit-content; margin: 21px auto 0; padding: 3px 12px; border: 0; background: none; color: #0042f6; font: inherit; font-size: clamp(20px, 1.5vw, 24px); line-height: 1.5; font-weight: 700; letter-spacing: .05em; cursor: pointer; }
+.mode-link:hover { color: #092ba1; }
+.mode-link:focus-visible { outline: 2px solid #064bf2; outline-offset: 3px; border-radius: 4px; }
+.mode-link:disabled { cursor: wait; opacity: .5; }
+.session-note { position: absolute; top: -40px; left: 18px; right: 18px; margin: 0; color: #6e7892; font-size: 13px; line-height: 1.5; text-align: center; }
+.session-error { top: auto; bottom: -51px; padding: 6px 8px; color: #8b4b25; background: rgb(255 251 239 / 90%); border-radius: 4px; }
+@media (max-width: 760px) {
+  .auth-form-panel :deep(.el-form-item) { margin-bottom: 24px; }
+  .auth-form-panel :deep(.el-form-item__label) { font-size: 19px; margin-left: 18px; }
+  .mode-link { font-size: 20px; }
+}
 </style>

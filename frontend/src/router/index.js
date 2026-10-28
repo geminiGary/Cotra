@@ -1,31 +1,43 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useUserStore } from '@/store/user'
 
 const routes = [
-  { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
+  { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true, title: '登录' } },
+  { path: '/register', name: 'register', component: () => import('@/views/LoginView.vue'), meta: { public: true, title: '注册' } },
   {
     path: '/',
     component: () => import('@/layout/AppLayout.vue'),
-    redirect: '/trips',
+    redirect: '/login',
     children: [
-      { path: 'trips', name: 'trips', component: () => import('@/views/TripListView.vue'), meta: { title: '我的旅行' } },
-      { path: 'trips/:id', name: 'tripDetail', component: () => import('@/views/TripDetailView.vue'), props: true, meta: { title: '旅行详情' } },
-      { path: 'timeline', name: 'timeline', component: () => import('@/views/TimelineView.vue'), meta: { title: '时间轴回顾' } },
-      { path: 'profile', name: 'profile', component: () => import('@/views/ProfileView.vue'), meta: { title: '个人资料' } }
+      { path: 'profile', name: 'profile', component: () => import('@/views/ProfileView.vue'), meta: { title: '我的账号' } }
     ]
   },
-  { path: '/:pathMatch(.*)*', redirect: '/trips' }
+  { path: '/:pathMatch(.*)*', redirect: '/profile' }
 ]
 
 const router = createRouter({ history: createWebHistory(), routes })
 
-router.beforeEach((to) => {
-  const token = localStorage.getItem('cotra_token')
-  if (!to.meta.public && !token) {
+router.beforeEach(async (to) => {
+  const userStore = useUserStore()
+  // 登录页先显示，会话恢复由登录页在后台完成。
+  if (to.meta.public) {
+    if (userStore.isLogin) return { path: '/profile' }
+    return true
+  }
+  try {
+    await userStore.fetchCurrentUser()
+  } catch {
+    userStore.clearSession()
+    return { path: '/login' }
+  }
+  if (!userStore.isLogin) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
-  if (to.path === '/login' && token) return { path: '/trips' }
-  document.title = to.meta.title ? `${to.meta.title} · CoTra` : 'CoTra 旅行记录'
   return true
+})
+
+router.afterEach((to) => {
+  document.title = `${to.meta.title || 'CoTra'} · CoTra 旅行记录`
 })
 
 export default router

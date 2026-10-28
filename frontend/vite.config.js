@@ -8,10 +8,10 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) }
   },
   server: {
+    host: '127.0.0.1',
     port: 5173,
     proxy: {
-      '/api': { target: 'http://localhost:8080', changeOrigin: true },
-      '/uploads': { target: 'http://localhost:8080', changeOrigin: true }
+      '/api': { target: 'http://127.0.0.1:8080', changeOrigin: true }
     }
   }
 })
