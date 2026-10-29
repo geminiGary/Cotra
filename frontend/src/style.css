@@ -1,3 +1,18 @@
+@font-face {
+  font-family: 'Noto Sans SC';
+  src: local('Noto Sans SC'), url('@/assets/auth/figma/fonts/noto-sans-sc-700.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins';
+  src: url('@/assets/auth/figma/fonts/poppins-800.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+}
+
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
 body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: #303133; }

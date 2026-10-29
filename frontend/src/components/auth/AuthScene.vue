@@ -39,23 +39,6 @@ onBeforeUnmount(() => window.removeEventListener('resize', updateViewport))
   </main>
 </template>
 
-<style>
-@font-face {
-  font-family: 'Noto Sans SC';
-  src: url('@/assets/auth/figma/fonts/noto-sans-sc-700.woff2') format('woff2');
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Poppins';
-  src: url('@/assets/auth/figma/fonts/poppins-800.woff2') format('woff2');
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-}
-</style>
-
 <style scoped>
 .auth-scene {
   --auth-font: 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
