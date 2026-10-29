@@ -1,0 +1,66 @@
+{
+  "fileKey": "vwQUTjHosZQdmw2FkGCfuh",
+  "frame": "37:258",
+  "canvas": {
+    "width": 1536,
+    "height": 1024
+  },
+  "source": "Figma download_assets node exports; original crops and opacity preserved.",
+  "files": [
+    {
+      "name": "paper.png",
+      "nodeId": "41:146",
+      "bytes": 251679,
+      "sha256": "5fae581af198ac71496e3bf21c3323b50433599e9dbc8939280c6491a9636404"
+    },
+    {
+      "name": "travel-collage.png",
+      "nodeId": "41:147",
+      "bytes": 428031,
+      "sha256": "3971c7ec8fb93fe1d70b4ba52bf0e94313b2236e052c6f7c0f7504c6d599b101"
+    },
+    {
+      "name": "torn-edge.png",
+      "nodeId": "41:148",
+      "bytes": 54072,
+      "sha256": "7f43de96af58fe5a4d4ee762c9e161d3908e3b330785bf48f2ec45ec847d0702"
+    },
+    {
+      "name": "brand.png",
+      "nodeId": "41:149",
+      "bytes": 18969,
+      "sha256": "cca119df35f699bfbccd6d889fa7dedf2b6fae9b112809da963bcfc6294d14c8"
+    },
+    {
+      "name": "avatar-nav.png",
+      "nodeId": "37:260",
+      "bytes": 7141,
+      "sha256": "1d5d550d6945b63460988a9fd72c81d5dd0ca44bb662c7d3372611d7fba5c25c"
+    },
+    {
+      "name": "avatar-profile.png",
+      "nodeId": "45:2",
+      "bytes": 32990,
+      "sha256": "55b4d5324f0b080ef6f12b8f49688019bf5a4772c3df8ee1572d7f661bf955bd"
+    },
+    {
+      "name": "paper-user.png",
+      "nodeId": "41:160",
+      "bytes": 126449,
+      "sha256": "089834e656e8da431caf9d493e6a8cd8a393fdd542f3b605242ec3d9237acc97"
+    },
+    {
+      "name": "paper-editor.png",
+      "nodeId": "41:173",
+      "bytes": 137665,
+      "sha256": "c5eb93c042edb6a843a051488655ee223d8f08d7eb8216ed079eda5ebfad0e44"
+    },
+    {
+      "name": "save-texture.png",
+      "nodeId": "41:183",
+      "bytes": 8984,
+      "sha256": "60aef6e5257df366ecbfec393fd83fe205b01893cb83ea20dc3ad9c062871a8a"
+    }
+  ],
+  "fonts": "Existing local Noto Sans SC Bold, shared with the auth screens."
+}

@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
+import { getLoginRedirect } from '@/utils/authRedirect'
 import { register } from '@/api/user'
 import AuthScene from '@/components/auth/AuthScene.vue'
 import CollageInput from '@/components/auth/CollageInput.vue'
@@ -26,7 +27,7 @@ onMounted(async () => {
   checkingSession.value = true
   try {
     await userStore.fetchCurrentUser()
-    if (userStore.isLogin) await router.replace('/profile')
+    if (userStore.isLogin) await router.replace(getLoginRedirect(route.query.redirect))
   } catch {
     userStore.clearSession()
     sessionError.value = '暂时无法连接服务器'
@@ -72,8 +73,8 @@ async function onLogin() {
     await userStore.login(loginForm)
     loginForm.password = ''
     ElMessage.success('欢迎回来')
-    // 当前只开放账号页，不使用任意外部地址作为登录后跳转目标。
-    const redirect = route.query.redirect === '/profile' ? route.query.redirect : '/profile'
+    // Only return to known local screens after login.
+    const redirect = getLoginRedirect(route.query.redirect)
     await router.replace(redirect)
   } catch {
     // 后端错误由请求层显示，保留表单供用户重试。

@@ -1,0 +1,68 @@
+{
+  "fileKey": "vwQUTjHosZQdmw2FkGCfuh",
+  "frame": "47:1090",
+  "source": "Figma get_design_context and download_assets exports",
+  "adaptation": "Responsive query and detail page using the current GET /api/trips/{tripId} contract. Shared app navigation; creator ID instead of nickname; dates include time; no fictional list or mutation actions.",
+  "files": [
+    {
+      "name": "page-paper.png",
+      "nodeId": "47:1205",
+      "bytes": 125294,
+      "sha256": "50629204048fda90a82d36b0f0a2b1629f58b7d3712c816efef0ebced485724d"
+    },
+    {
+      "name": "card-paper.png",
+      "nodeId": "47:1202",
+      "bytes": 94289,
+      "sha256": "d1ed5ee4869b0ced86f9a55f0491fdf4fd16f87557bf7eade26cc5ca935986ac"
+    },
+    {
+      "name": "lake-illustration.png",
+      "nodeId": "47:1198",
+      "bytes": 365821,
+      "sha256": "c5ef4c55bc41c1fc1a9c4ec12d14fc6186094bc92561d36176c6ae2b018b17ad"
+    },
+    {
+      "name": "lake-extension.png",
+      "nodeId": "47:1200",
+      "bytes": 59064,
+      "sha256": "090559f4035831e470783f70684bfd62ffe9bce3ec6dc83d74934d56eb1fc71c"
+    },
+    {
+      "name": "query-paper.png",
+      "nodeId": "47:1173",
+      "bytes": 12158,
+      "sha256": "3096ff97a926da8f33781d6aaf9ed4bb758150a2f9341d168bce4296c2cace79"
+    },
+    {
+      "name": "query-button.png",
+      "nodeId": "51:121",
+      "bytes": 2448,
+      "sha256": "c7e29471c5fe1585a2b674e70be61273045ebe7bade1bdf50be4b5dcbf9956c0"
+    },
+    {
+      "name": "village.png",
+      "nodeId": "47:1091",
+      "bytes": 53849,
+      "sha256": "66616060f5354bdaf82402cc48e08b629fd62e96cdabaed893186ec294208dc2"
+    },
+    {
+      "name": "sailing.png",
+      "nodeId": "47:1093",
+      "bytes": 66858,
+      "sha256": "7e8a7a9dd70b14b417774ee3fe3f446236b56ea0843683c2dc2c8ec647d36c49"
+    },
+    {
+      "name": "title-ribbon.svg",
+      "nodeId": "47:1196",
+      "bytes": 387,
+      "sha256": "5d6efc60437d155eebbad4f759708dafa6b483990daa576cf5ddff39b9af19c6"
+    },
+    {
+      "name": "ribbon-fold.svg",
+      "nodeId": "47:1197",
+      "bytes": 301,
+      "sha256": "5bd29124e2757b5196991d75751ea73d2bc72c51bc2e47bb8385a9580b557f7b"
+    }
+  ]
+}
