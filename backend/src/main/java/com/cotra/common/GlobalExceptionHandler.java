@@ -2,8 +2,6 @@ package com.cotra.common;
 
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.cotra.auth.dto.ErrorResponse;
-
 import java.sql.SQLException;
 
 import org.springframework.http.HttpStatus;

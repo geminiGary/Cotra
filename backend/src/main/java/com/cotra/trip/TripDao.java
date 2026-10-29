@@ -1,9 +1,11 @@
 package com.cotra.trip;
 
+import java.sql.Statement;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -50,6 +52,44 @@ public class TripDao {
                 }
                 return Optional.empty();
             }
+        }
+    }
+
+    public long insert(long creatorId, 
+        String title, 
+        LocalDateTime startTime, 
+        LocalDateTime endTime, 
+        String description) throws SQLException {
+        
+        String sql = """
+            INSERT INTO trips
+                (creator_id, title, start_time, end_time, description)
+            VALUES (?, ?, ?, ?, ?)
+            """;
+
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement statement = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                statement.setLong(1, creatorId);
+                statement.setString(2, title);
+                statement.setObject(3, startTime);
+
+                if (endTime == null) {
+                    statement.setNull(4, Types.TIMESTAMP);
+                } else {
+                    statement.setObject(4, endTime);
+                }
+                statement.setString(5, description);
+
+                if (statement.executeUpdate() != 1) {
+                    throw new SQLException("创建旅行失败");
+                }
+
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    if (!keys.next()) {
+                        throw new SQLException("未取得旅行编号");
+                    }
+                    return keys.getLong(1);
+                }
         }
     }
 }

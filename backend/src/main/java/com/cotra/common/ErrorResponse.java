@@ -1,4 +1,4 @@
-package com.cotra.auth.dto;
+package com.cotra.common;
 
 public class ErrorResponse {
     private String code;
@@ -9,13 +9,11 @@ public class ErrorResponse {
         this.message = message;
     }
 
-    public String getCode() {
-        return this.code;
+    public String getCode() { 
+        return this.code; 
     }
-
-    public String getMessage() {
-        return this.message;
-    }
-
     
+    public String getMessage() {
+        return this.message; 
+    }
 }
