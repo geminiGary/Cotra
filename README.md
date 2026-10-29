@@ -25,29 +25,6 @@ mysql -h 127.0.0.1 -P 3306 -u root -p --default-character-set=utf8mb4 cotra < ba
 mysql -h 127.0.0.1 -P 3306 -u root -p --default-character-set=utf8mb4 cotra < backend/database/seed.sql
 ```
 
-### 种子账号
-
-这些账号仅用于本地开发和演示，页面登录时输入下面的密码，不要输入数据库中的哈希值。
-
-| 用户名 | 密码 | 初始昵称 |
-| --- | --- | --- |
-| alice | Alice123! | 爱丽丝 |
-| bob | Bob123! | 鲍勃 |
-
-`password_hash` 使用项目相同的 `BCryptPasswordEncoder` 生成。旧版脚本中的 `114`、`514` 是明文，且长度不足后端要求的 4–72 个 UTF-8 字节，不能用于正常登录。
-
-新版 `seed.sql` 可以重复执行：插入缺失的样例账号，只修复 `alice` 的旧密码值 `114` 和 `bob` 的旧密码值 `514`，保留账号 ID、昵称及其他记录。如果同名账号已经使用其他密码，脚本会保留该密码，因此上表中的样例密码不适用于这些已有账号。
-
-导入后可在 Workbench 查询：
-
-```sql
-SELECT id, username, nickname, CHAR_LENGTH(password_hash) AS hash_length
-FROM cotra.users
-WHERE username IN ('alice', 'bob');
-```
-
-本脚本生成的 BCrypt 哈希长度为 60。再通过前端分别登录两个账号，确认完整的登录流程。
-
 ### 什么时候需要重新执行
 
 - 新环境：先执行 `init.sql`，再执行 `schema.sql`；需要测试账号时执行 `seed.sql`。
