@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { login as loginApi, logout as logoutApi, getCurrentUser } from '@/api/user'
+import { login as loginApi, logout as logoutApi, getCurrentUser, updateNickname as updateNicknameApi } from '@/api/user'
 
 export const useUserStore = defineStore('user', {
   state: () => ({
@@ -15,6 +15,16 @@ export const useUserStore = defineStore('user', {
     async login(form) {
       this.user = await loginApi({ username: form.username, password: form.password })
       this.sessionChecked = true
+    },
+    async updateNickname(nickname) {
+      try {
+        this.user = await updateNicknameApi(nickname)
+      } catch (error) {
+        if (error.response?.status === 401) {
+          this.clearSession()
+        }   
+        throw error
+      }
     },
     async fetchCurrentUser() {
       try {
