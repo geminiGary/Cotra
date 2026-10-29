@@ -10,6 +10,6 @@ server:
 
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/Cotra
+    url: jdbc:mysql://localhost:3306/cotra
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}

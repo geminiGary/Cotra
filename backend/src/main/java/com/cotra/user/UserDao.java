@@ -87,6 +87,16 @@ public class UserDao {
                 throw new SQLException("No generated user ID was returned after insertion.");
             }
         }
-    
+    }
+
+    public void updateNickname(long userId, String nickname) throws SQLException {
+        String sql = "UPDATE users SET nickname = ? WHERE id = ?";
+
+        try (Connection conn = dataSource.getConnection();
+            PreparedStatement statement = conn.prepareStatement(sql)) {
+                statement.setString(1, nickname);
+                statement.setLong(2, userId);
+                statement.executeUpdate();
+            }
     }
 }

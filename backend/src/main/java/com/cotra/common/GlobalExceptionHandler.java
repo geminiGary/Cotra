@@ -35,6 +35,9 @@ public class GlobalExceptionHandler {
             case "USERNAME_TAKEN":
                 status = HttpStatus.CONFLICT;
                 break;
+            case "UNAUTHENTICATED":
+                status = HttpStatus.UNAUTHORIZED;
+                break;
             default:
                 status = HttpStatus.INTERNAL_SERVER_ERROR;
                 errorCode = "INTERNAL_ERROR";
