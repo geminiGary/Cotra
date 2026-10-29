@@ -63,10 +63,16 @@ public class AuthController {
             throw new ApiException("UNAUTHENTICATED", "请先登录");
         }
 
-        User user = userService.getUserById((long) userId);
-        UserResponse userResponse = new UserResponse(user);
-
-        return ResponseEntity.ok(userResponse);
+        try {
+            User user = userService.getUserById(userId);
+            return ResponseEntity.ok(new UserResponse(user));
+        } catch (ApiException exception) {
+            if ("USER_NOT_FOUND".equals(exception.getCode())) {
+                session.invalidate();
+                throw new ApiException("UNAUTHENTICATED", "登录状态已失效");
+            }
+            throw exception;
+        }
     }
 
     @PostMapping("/logout")
