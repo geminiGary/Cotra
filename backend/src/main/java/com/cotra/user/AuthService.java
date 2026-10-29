@@ -1,4 +1,4 @@
-package com.cotra.auth;
+package com.cotra.user;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
@@ -8,8 +8,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.cotra.common.ApiException;
-import com.cotra.user.User;
-import com.cotra.user.UserDao;
 
 @Service 
 public class AuthService {
@@ -38,7 +36,7 @@ public class AuthService {
         }
     }
 
-    public long login(String username, String password) throws SQLException {
+    public User login(String username, String password) throws SQLException {
         String validUsername = normalizeUsername(username);
         validatePasswordInput(password);
 
@@ -52,15 +50,7 @@ public class AuthService {
             throw new ApiException("INVALID_CREDENTIALS", "密码错误");
         }
 
-        return user.getId();
-    }
-
-    public User getUserById(long id) throws SQLException {
-        Optional<User> optionalUser = userDao.findById(id);
-        if (optionalUser.isEmpty()) {
-            throw new ApiException("INVALID_CREDENTIALS", "用户不存在");
-        }
-        return optionalUser.get();
+        return user;
     }
 
     private String normalizeUsername(String username) {

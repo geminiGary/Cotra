@@ -1,6 +1,6 @@
-package com.cotra.auth.dto;
+package com.cotra.user.dto;
 
-public class LoginRequest {
+public class RegisterRequest {
     private String username;
     private String password;
 

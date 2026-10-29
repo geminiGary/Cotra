@@ -1,4 +1,4 @@
-package com.cotra.auth;
+package com.cotra.user;
 
 import java.sql.SQLException;
 
@@ -10,10 +10,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.cotra.auth.dto.LoginRequest;
-import com.cotra.auth.dto.RegisterRequest;
-import com.cotra.auth.dto.UserResponse;
-import com.cotra.user.User;
+import com.cotra.common.ApiException;
+import com.cotra.user.dto.LoginRequest;
+import com.cotra.user.dto.RegisterRequest;
+import com.cotra.user.dto.UserResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -22,9 +22,11 @@ import jakarta.servlet.http.HttpSession;
 @RequestMapping("/api/auth")
 public class AuthController {
     private final AuthService authService;
+    private final UserService userService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, UserService userService) {
         this.authService = authService;
+        this.userService = userService;
     }
 
     @PostMapping("/register")
@@ -33,8 +35,8 @@ public class AuthController {
         String password = body.getPassword();
 
         long userId = authService.register(username, password);
-        User user = authService.getUserById(userId);
-        UserResponse userResponse = new UserResponse(user.getId(), user.getUsername(), user.getNickname(), user.getCreatedAt());
+        User user = userService.getUserById(userId);
+        UserResponse userResponse = new UserResponse(user);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(userResponse);
     }
@@ -44,13 +46,12 @@ public class AuthController {
         String username = body.getUsername();
         String password = body.getPassword();
 
-        long userId = authService.login(username, password);
+        User user = authService.login(username, password);
         HttpSession session = request.getSession(true);
         request.changeSessionId();
-        session.setAttribute("userId", userId);
+        session.setAttribute("userId", user.getId());
 
-        User user = authService.getUserById(userId);
-        UserResponse userResponse = new UserResponse(user.getId(), user.getUsername(), user.getNickname(), user.getCreatedAt());
+        UserResponse userResponse = new UserResponse(user);
 
         return ResponseEntity.ok(userResponse);
     }
@@ -58,17 +59,12 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<UserResponse> me(HttpServletRequest request) throws SQLException {
         HttpSession session = request.getSession(false);
-        if (session == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        if (session == null || !(session.getAttribute("userId") instanceof Long userId)) {
+            throw new ApiException("UNAUTHENTICATED", "请先登录");
         }
 
-        Object userId = session.getAttribute("userId");
-        if (!(userId instanceof Long)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-
-        User user = authService.getUserById((long) userId);
-        UserResponse userResponse = new UserResponse(user.getId(), user.getUsername(), user.getNickname(), user.getCreatedAt());
+        User user = userService.getUserById((long) userId);
+        UserResponse userResponse = new UserResponse(user);
 
         return ResponseEntity.ok(userResponse);
     }

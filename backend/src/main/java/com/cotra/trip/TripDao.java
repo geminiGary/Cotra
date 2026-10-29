@@ -92,4 +92,59 @@ public class TripDao {
                 }
         }
     }
+
+    public int update(
+        long tripId,
+        long creatorId,
+        String title,
+        LocalDateTime startTime,
+        LocalDateTime endTime,
+        String description) throws SQLException {
+
+        String sql = """
+            UPDATE trips
+            SET title = ?,
+                start_time = ?,
+                end_time = ?,
+                description = ?
+            WHERE trip_id = ?
+            AND creator_id = ?
+            """;
+
+        try (Connection conn = dataSource.getConnection();
+            PreparedStatement statement = conn.prepareStatement(sql)) {
+
+            statement.setString(1, title);
+            statement.setObject(2, startTime);
+
+            if (endTime == null) {
+                statement.setNull(3, Types.TIMESTAMP);
+            } else {
+                statement.setObject(3, endTime);
+            }
+
+            statement.setString(4, description);
+            statement.setLong(5, tripId);
+            statement.setLong(6, creatorId);
+
+            return statement.executeUpdate();
+        }
+    }
+
+    public int delete(long tripId, long creatorId) throws SQLException {
+        String sql = """
+            DELETE FROM trips
+            WHERE trip_id = ?
+            AND creator_id = ?
+            """;
+
+        try (Connection conn = dataSource.getConnection();
+            PreparedStatement statement = conn.prepareStatement(sql)) {
+
+            statement.setLong(1, tripId);
+            statement.setLong(2, creatorId);
+
+            return statement.executeUpdate();
+        }
+    }
 }

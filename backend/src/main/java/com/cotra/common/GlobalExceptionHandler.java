@@ -36,6 +36,7 @@ public class GlobalExceptionHandler {
             case "UNAUTHENTICATED":
                 status = HttpStatus.UNAUTHORIZED;
                 break;
+            case "USER_NOT_FOUND":
             case "TRIP_NOT_FOUND":
                 status = HttpStatus.NOT_FOUND;
                 break;
