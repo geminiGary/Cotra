@@ -38,6 +38,12 @@ public class GlobalExceptionHandler {
             case "UNAUTHENTICATED":
                 status = HttpStatus.UNAUTHORIZED;
                 break;
+            case "TRIP_NOT_FOUND":
+                status = HttpStatus.NOT_FOUND;
+                break;
+            case "FORBIDDEN":
+                status = HttpStatus.FORBIDDEN;
+                break;
             default:
                 status = HttpStatus.INTERNAL_SERVER_ERROR;
                 errorCode = "INTERNAL_ERROR";
