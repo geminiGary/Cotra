@@ -39,7 +39,7 @@ const usernameRules = [{
   validator: (rule, value, callback) => {
     const username = value.trim()
     if (!username) return callback(new Error('请输入用户名'))
-    if (Array.from(username).length > 32) return callback(new Error('账号最多32个字符'))
+    if (Array.from(username).length > 50) return callback(new Error('账号最多50个字符'))
     callback()
   },
   trigger: 'blur'

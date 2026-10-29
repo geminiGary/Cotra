@@ -9,7 +9,7 @@ export const useUserStore = defineStore('user', {
   getters: {
     isLogin: (state) => state.user !== null,
     userId: (state) => state.user?.id,
-    displayName: (state) => state.user ? `用户 #${state.user.id}` : '游客'
+    displayName: (state) => state.user ? state.user.nickname?.trim() || state.user.username || `用户 #${state.user.id}` : '游客'
   },
   actions: {
     async login(form) {

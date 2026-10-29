@@ -33,6 +33,8 @@ async function refreshSession() {
     <el-alert title="已成功登录" type="success" :closable="false" show-icon />
     <el-descriptions :column="1" border style="margin: 20px 0">
       <el-descriptions-item label="用户 ID">{{ userStore.userId }}</el-descriptions-item>
+      <el-descriptions-item label="昵称">{{ userStore.displayName }}</el-descriptions-item>
+      <el-descriptions-item label="注册时间">{{ userStore.user?.createdAt }}</el-descriptions-item>
       <el-descriptions-item label="状态">已登录</el-descriptions-item>
     </el-descriptions>
     <el-button :loading="loading" @click="refreshSession">刷新登录状态</el-button>

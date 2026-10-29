@@ -55,6 +55,14 @@ public class AuthService {
         return user.getId();
     }
 
+    public User getUserById(long id) throws SQLException {
+        Optional<User> optionalUser = userDao.findById(id);
+        if (optionalUser.isEmpty()) {
+            throw new ApiException("INVALID_CREDENTIALS", "用户不存在");
+        }
+        return optionalUser.get();
+    }
+
     private String normalizeUsername(String username) {
         if (username == null) {
             throw new ApiException("INVALID_INPUT", "用户名不合法");
@@ -65,7 +73,7 @@ public class AuthService {
             throw new ApiException("INVALID_INPUT", "用户名不合法");
         }
 
-        if (normalizedUsername.codePointCount(0, normalizedUsername.length()) > 32) {
+        if (normalizedUsername.codePointCount(0, normalizedUsername.length()) > 50) {
             throw new ApiException("INVALID_INPUT", "用户名过长");
         }
 
