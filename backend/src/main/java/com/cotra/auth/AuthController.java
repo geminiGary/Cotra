@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.cotra.auth.dto.LoginRequest;
 import com.cotra.auth.dto.RegisterRequest;
 import com.cotra.auth.dto.UserResponse;
+import com.cotra.user.User;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -32,7 +33,8 @@ public class AuthController {
         String password = body.getPassword();
 
         long userId = authService.register(username, password);
-        UserResponse userResponse = new UserResponse(userId);
+        User user = authService.getUserById(userId);
+        UserResponse userResponse = new UserResponse(user.getId(), user.getUsername(), user.getNickname(), user.getCreatedAt());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(userResponse);
     }
@@ -47,12 +49,14 @@ public class AuthController {
         request.changeSessionId();
         session.setAttribute("userId", userId);
 
-        UserResponse userResponse = new UserResponse(userId);
+        User user = authService.getUserById(userId);
+        UserResponse userResponse = new UserResponse(user.getId(), user.getUsername(), user.getNickname(), user.getCreatedAt());
+
         return ResponseEntity.ok(userResponse);
     }
 
     @GetMapping("/me")
-    public ResponseEntity<UserResponse> me(HttpServletRequest request) {
+    public ResponseEntity<UserResponse> me(HttpServletRequest request) throws SQLException {
         HttpSession session = request.getSession(false);
         if (session == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -63,7 +67,9 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        UserResponse userResponse = new UserResponse((Long) userId);
+        User user = authService.getUserById((long) userId);
+        UserResponse userResponse = new UserResponse(user.getId(), user.getUsername(), user.getNickname(), user.getCreatedAt());
+
         return ResponseEntity.ok(userResponse);
     }
 

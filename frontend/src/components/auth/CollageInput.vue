@@ -1,10 +1,18 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { formSprite } from '@/utils/formSprite'
+import { ref } from 'vue'
+import leftAccent from '@/assets/auth/figma/input-left.svg'
+import rightAccent from '@/assets/auth/figma/input-right.svg'
+import yellowAccent from '@/assets/auth/figma/input-yellow.svg'
+import paperFill from '@/assets/auth/figma/input-fill.svg'
+import paperTexture from '@/assets/auth/figma/input-paper.png'
+import fibers from '@/assets/auth/figma/input-fibers.svg'
+import border from '@/assets/auth/figma/input-border.svg'
+import fineBorder from '@/assets/auth/figma/input-border-fine.svg'
+import pencil from '@/assets/auth/figma/input-pencil.svg'
+import eye from '@/assets/auth/figma/eye.svg'
 
-const props = defineProps({
+defineProps({
   modelValue: { type: String, default: '' },
-  variant: { type: String, default: 'username' },
   label: { type: String, required: true },
   password: Boolean,
   disabled: Boolean,
@@ -12,19 +20,21 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue'])
 const showingPassword = ref(false)
-const frames = {
-  username: [572, 274, 790, 126],
-  password: [579, 486, 784, 131],
-  confirm: [569, 704, 792, 128]
-}
-const frameStyle = computed(() => formSprite(...(frames[props.variant] || frames.username)))
-const paperStyle = formSprite(955, 299, 245, 77)
 </script>
 
 <template>
-  <div class="collage-input" :class="{ 'has-password': password, 'is-disabled': disabled }">
-    <span class="field-art" :style="frameStyle" aria-hidden="true" />
-    <span class="field-paper" :style="paperStyle" aria-hidden="true" />
+  <div class="collage-input" :class="{ 'is-disabled': disabled }">
+    <div class="field-art" aria-hidden="true">
+      <img class="field-art__left" :src="leftAccent" alt="" />
+      <img class="field-art__right" :src="rightAccent" alt="" />
+      <img class="field-art__yellow" :src="yellowAccent" alt="" />
+      <img class="field-art__fill" :src="paperFill" alt="" />
+      <img class="field-art__paper" :src="paperTexture" width="416" height="71" alt="" />
+      <img class="field-art__fibers" :src="fibers" alt="" />
+      <img class="field-art__border" :src="border" alt="" />
+      <img class="field-art__fine-border" :src="fineBorder" alt="" />
+      <img class="field-art__pencil" :src="pencil" alt="" />
+    </div>
     <el-input
       :model-value="modelValue"
       :type="password && !showingPassword ? 'password' : 'text'"
@@ -44,35 +54,30 @@ const paperStyle = formSprite(955, 299, 245, 77)
       :aria-pressed="showingPassword"
       @click="showingPassword = !showingPassword"
     >
-      <svg viewBox="0 0 32 24" fill="none" aria-hidden="true">
-        <path d="M2 12S7.8 3.5 16 3.5 30 12 30 12 24.2 20.5 16 20.5 2 12 2 12Z" />
-        <circle cx="16" cy="12" r="4.3" />
-        <path v-if="showingPassword" d="m5 2 22 20" />
-      </svg>
+      <img :src="eye" width="36" height="24" alt="" aria-hidden="true" />
     </button>
   </div>
 </template>
 
 <style scoped>
-.collage-input { position: relative; width: 100%; height: clamp(60px, 4.4vw, 70px); transition: filter .18s ease; }
-.collage-input:focus-within { filter: drop-shadow(0 0 2px rgb(15 68 183 / 25%)); }
-.field-art, .field-paper { position: absolute; pointer-events: none; background-repeat: no-repeat; }
-.field-art { inset: 0; }
-.field-paper { left: 8.4%; right: 8%; top: 17%; bottom: 17%; }
-.el-input { position: relative; z-index: 1; height: 100%; }
-.collage-input :deep(.el-input__wrapper) { padding: 0 9.5%; background: transparent; border-radius: 0; box-shadow: none !important; }
-.collage-input :deep(.el-input__inner) { height: 100%; font-family: inherit; font-size: clamp(18px, 1.48vw, 24px); font-weight: 600; letter-spacing: .06em; color: #293552; }
-.collage-input :deep(.el-input__inner::placeholder) { color: #8892a5; opacity: 1; }
-.has-password :deep(.el-input__wrapper) { padding-right: 20%; }
-.password-toggle { position: absolute; z-index: 2; right: 7.6%; top: 50%; display: grid; place-items: center; width: 42px; height: 42px; padding: 4px; border: 0; background: transparent; color: #303f69; transform: translateY(-50%); cursor: pointer; }
-.password-toggle svg { width: 32px; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
-.password-toggle:focus-visible { outline: 2px solid #064bf2; outline-offset: 2px; border-radius: 5px; }
+.collage-input { position: relative; width: 456px; height: 75px; }
+.field-art { position: absolute; inset: 0; isolation: isolate; overflow: hidden; pointer-events: none; }
+.field-art img { position: absolute; display: block; max-width: none; }
+.field-art__left { left: 0; top: 0; }
+.field-art__right { left: 422px; top: 5px; }
+.field-art__yellow { left: 425px; top: 20px; }
+.field-art__fill, .field-art__paper { left: 16px; top: 1px; }
+.field-art__paper { mix-blend-mode: multiply; }
+.field-art__fibers, .field-art__pencil { left: 0; top: 0; }
+.field-art__border { left: 16.1px; top: 1.1px; }
+.field-art__fine-border { left: 25px; top: -.35px; }
+.el-input { position: absolute; top: 19.5px; left: 43px; width: 300px; height: 36px; }
+.collage-input :deep(.el-input__wrapper) { padding: 0; background: transparent; border-radius: 0; box-shadow: none !important; }
+.collage-input :deep(.el-input__inner) { height: 36px; font-family: var(--auth-font); font-size: 23px; font-weight: 700; line-height: 36px; letter-spacing: .4px; color: var(--cotra-color-ink); }
+.password-toggle { position: absolute; top: 15.5px; left: 371px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.password-toggle img { display: block; max-width: none; }
+.password-toggle:focus-visible { outline: 2px solid var(--cotra-color-link); outline-offset: 2px; border-radius: 4px; }
 .password-toggle:disabled { cursor: wait; }
+.collage-input:focus-within { filter: drop-shadow(0 0 2px rgb(15 68 183 / 25%)); }
 .is-disabled { opacity: .7; }
-@media (max-width: 760px) {
-  .collage-input { height: 66px; }
-  .collage-input :deep(.el-input__inner) { font-size: 18px; }
-  .password-toggle { right: 7%; }
-  .password-toggle svg { width: 27px; }
-}
 </style>

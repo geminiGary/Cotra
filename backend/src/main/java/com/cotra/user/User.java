@@ -5,14 +5,16 @@ import java.time.LocalDateTime;
 public class User {
     private long id;
     private String username;
+    private String nickname;
     private String passwordHash;
-    private LocalDateTime createAt;
+    private LocalDateTime createdAt;
 
-    public User(long id, String username, String passwordHash, LocalDateTime createAt) {
+    public User(long id, String username, String nickname, String passwordHash, LocalDateTime createdAt) {
         this.id = id;
         this.username = username;
+        this.nickname = nickname;
         this.passwordHash = passwordHash;
-        this.createAt = createAt;
+        this.createdAt = createdAt;
     }
 
     public long getId() {
@@ -23,11 +25,15 @@ public class User {
         return this.username;
     }
 
+    public String getNickname() {
+        return this.nickname;
+    }
+
     public String getPasswordHash() {
         return this.passwordHash;
     }
 
-    public LocalDateTime getCreateAt() {
-        return this.createAt;
+    public LocalDateTime getCreatedAt() {
+        return this.createdAt;
     }
 }

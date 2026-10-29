@@ -8,10 +8,6 @@ import App from './App.vue'
 import router from './router'
 import './style.css'
 
-// 清除旧演示版留下的登录标记；真实登录状态只由后端判断。
-localStorage.removeItem('cotra_token')
-localStorage.removeItem('cotra_user')
-
 const app = createApp(App)
 app.use(createPinia())
 app.use(router)

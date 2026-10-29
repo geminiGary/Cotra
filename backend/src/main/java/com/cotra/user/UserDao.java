@@ -23,14 +23,15 @@ public class UserDao {
     private User match(ResultSet resultSet) throws SQLException{
        long id = resultSet.getLong("id");
        String username = resultSet.getString("username");
+       String nickname = resultSet.getString("nickname");
        String passwordHash = resultSet.getString("password_hash");
-       LocalDateTime createAt = resultSet.getObject("create_at", LocalDateTime.class);
+       LocalDateTime createdAt = resultSet.getObject("created_at", LocalDateTime.class);
 
-       return new User(id, username, passwordHash, createAt);
+       return new User(id, username, nickname, passwordHash, createdAt);
     }
 
     public Optional<User> findByUsername(String username) throws SQLException {
-        String sql = "SELECT id, username, password_hash, create_at FROM users WHERE username = ?";
+        String sql = "SELECT id, username, nickname, password_hash, created_at FROM users WHERE username = ?";
 
         try (Connection conn = this.dataSource.getConnection();
             PreparedStatement statement = conn.prepareStatement(sql)) {
@@ -48,7 +49,7 @@ public class UserDao {
     }
 
     public Optional<User> findById(long id) throws SQLException {
-        String sql = "SELECT id, username, password_hash, create_at FROM users WHERE id = ?";
+        String sql = "SELECT id, username, nickname, password_hash, created_at FROM users WHERE id = ?";
 
         try (Connection conn = this.dataSource.getConnection();
             PreparedStatement statement = conn.prepareStatement(sql)) {
@@ -66,12 +67,13 @@ public class UserDao {
     }
 
     public long insert(String username, String passwordHash) throws SQLException{
-        String sql = "INSERT INTO users (username, password_hash) VALUES (?, ?)";
+        String sql = "INSERT INTO users (username, nickname, password_hash) VALUES (?, ?, ?)";
 
         try (Connection conn = this.dataSource.getConnection();
             PreparedStatement statement = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             statement.setString(1, username);
-            statement.setString(2, passwordHash);
+            statement.setString(2, username);
+            statement.setString(3, passwordHash);
 
             int line = statement.executeUpdate();
             if (line != 1) {
@@ -85,6 +87,16 @@ public class UserDao {
                 throw new SQLException("No generated user ID was returned after insertion.");
             }
         }
-    
+    }
+
+    public void updateNickname(long userId, String nickname) throws SQLException {
+        String sql = "UPDATE users SET nickname = ? WHERE id = ?";
+
+        try (Connection conn = dataSource.getConnection();
+            PreparedStatement statement = conn.prepareStatement(sql)) {
+                statement.setString(1, nickname);
+                statement.setLong(2, userId);
+                statement.executeUpdate();
+            }
     }
 }
