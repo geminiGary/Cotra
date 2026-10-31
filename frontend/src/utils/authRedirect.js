@@ -1,8 +1,12 @@
-// Restrict login redirects to known local screens, including a queried trip.
+// Accept only known local screens, including a trip lookup or editor.
 export function getLoginRedirect(value) {
-  if (value === '/profile') return value
-  if (typeof value !== 'string') return '/profile'
-  const match = value.match(/^\/trip-detail(?:\/([1-9]\d{0,18}))?\/?$/)
-  if (match && (!match[1] || BigInt(match[1]) <= 9223372036854775807n)) return value
-  return '/profile'
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || /[\\\r\n]/.test(value)) return '/profile'
+  try {
+    const url = new URL(value, 'https://cotra.local')
+    if (url.origin !== 'https://cotra.local' || url.hash) return '/profile'
+    if (url.pathname === '/profile' || url.pathname === '/trip-create') return url.pathname
+    const match = url.pathname.match(/^\/(trip-detail|trip-edit)(?:\/([1-9]\d{0,18}))?\/?$/)
+    if (!match || (match[1] === 'trip-edit' && !match[2]) || (match[2] && BigInt(match[2]) > 9223372036854775807n)) return '/profile'
+    return url.pathname
+  } catch { return '/profile' }
 }

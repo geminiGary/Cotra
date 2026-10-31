@@ -1,0 +1,94 @@
+{
+  "fileKey": "vwQUTjHosZQdmw2FkGCfuh",
+  "frames": {
+    "create": "59:182",
+    "mobile": "64:872",
+    "detail": "47:1090",
+    "session": "68:833"
+  },
+  "files": [
+    {
+      "name": "create-button.svg",
+      "nodeId": "59:242",
+      "bytes": 22173,
+      "dimensions": [
+        "284",
+        "52.3688"
+      ],
+      "sha256": "4858410bd0acc78003929fb1d0a4d045be7c1233245af477dea43f67fe28bde5"
+    },
+    {
+      "name": "travel-brand-mark.svg",
+      "nodeId": "I59:162;7:90",
+      "bytes": 938,
+      "dimensions": [
+        "57.6",
+        "61.8667"
+      ],
+      "sha256": "4bb9eaaa4e9c1557712f342b27ee0fb49beadf9844401b784fba4c0582745c80"
+    },
+    {
+      "name": "poster-sun.svg",
+      "nodeId": "59:361",
+      "bytes": 299,
+      "dimensions": [
+        "76",
+        "76"
+      ],
+      "sha256": "46b51498fa33f6078efd1651c11b88e07870875c7a69fb9b0e0da0c4eaa1df51"
+    },
+    {
+      "name": "create-paper.png",
+      "nodeId": "59:356",
+      "bytes": 173352,
+      "dimensions": [
+        824,
+        735
+      ],
+      "sha256": "9051aad374483f49c49132c514092b6a9b08231e307ee4cfb03ddea7ec9e1091"
+    },
+    {
+      "name": "poster-paper.png",
+      "nodeId": "59:359",
+      "bytes": 97687,
+      "dimensions": [
+        408,
+        468
+      ],
+      "sha256": "c29c8b24a0015b39cd919233695367cb9f138ccae0ecbfff10698217ac7c673a"
+    },
+    {
+      "name": "detail-paper-outline.svg",
+      "nodeId": "47:1204",
+      "bytes": 1401,
+      "dimensions": [
+        "1344",
+        "672"
+      ],
+      "sha256": "72d26c91939c11587972a319ff0697710df9bfbfdbd0b7e6636af571c3635c41"
+    }
+  ],
+  "reusedAssets": {
+    "lake-illustration.png": [
+      "47:1198",
+      "59:364"
+    ],
+    "lake-extension.png": [
+      "47:1200",
+      "59:366"
+    ],
+    "page-paper.png": "47:1205",
+    "card-paper.png": "47:1202",
+    "query-paper.png": "47:1173",
+    "query-button.png": "51:121",
+    "title-ribbon.svg": "47:1196",
+    "ribbon-fold.svg": "47:1197"
+  },
+  "adaptations": [
+    "Removed idle detail placeholder and fixed empty card height.",
+    "Removed repeated helper card and instructions.",
+    "Optional empty detail sections are omitted.",
+    "Visible text remains concise; no fake trip data or input placeholders."
+  ],
+  "source": "Figma get_design_context and download_assets exports. SVG root dimensions preserved."
+}

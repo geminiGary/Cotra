@@ -1,9 +1,11 @@
 package com.cotra.trip;
 
+import java.sql.Statement;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -50,6 +52,99 @@ public class TripDao {
                 }
                 return Optional.empty();
             }
+        }
+    }
+
+    public long insert(long creatorId, 
+        String title, 
+        LocalDateTime startTime, 
+        LocalDateTime endTime, 
+        String description) throws SQLException {
+        
+        String sql = """
+            INSERT INTO trips
+                (creator_id, title, start_time, end_time, description)
+            VALUES (?, ?, ?, ?, ?)
+            """;
+
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement statement = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                statement.setLong(1, creatorId);
+                statement.setString(2, title);
+                statement.setObject(3, startTime);
+
+                if (endTime == null) {
+                    statement.setNull(4, Types.TIMESTAMP);
+                } else {
+                    statement.setObject(4, endTime);
+                }
+                statement.setString(5, description);
+
+                if (statement.executeUpdate() != 1) {
+                    throw new SQLException("创建旅行失败");
+                }
+
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    if (!keys.next()) {
+                        throw new SQLException("未取得旅行编号");
+                    }
+                    return keys.getLong(1);
+                }
+        }
+    }
+
+    public int update(
+        long tripId,
+        long creatorId,
+        String title,
+        LocalDateTime startTime,
+        LocalDateTime endTime,
+        String description) throws SQLException {
+
+        String sql = """
+            UPDATE trips
+            SET title = ?,
+                start_time = ?,
+                end_time = ?,
+                description = ?
+            WHERE trip_id = ?
+            AND creator_id = ?
+            """;
+
+        try (Connection conn = dataSource.getConnection();
+            PreparedStatement statement = conn.prepareStatement(sql)) {
+
+            statement.setString(1, title);
+            statement.setObject(2, startTime);
+
+            if (endTime == null) {
+                statement.setNull(3, Types.TIMESTAMP);
+            } else {
+                statement.setObject(3, endTime);
+            }
+
+            statement.setString(4, description);
+            statement.setLong(5, tripId);
+            statement.setLong(6, creatorId);
+
+            return statement.executeUpdate();
+        }
+    }
+
+    public int delete(long tripId, long creatorId) throws SQLException {
+        String sql = """
+            DELETE FROM trips
+            WHERE trip_id = ?
+            AND creator_id = ?
+            """;
+
+        try (Connection conn = dataSource.getConnection();
+            PreparedStatement statement = conn.prepareStatement(sql)) {
+
+            statement.setLong(1, tripId);
+            statement.setLong(2, creatorId);
+
+            return statement.executeUpdate();
         }
     }
 }

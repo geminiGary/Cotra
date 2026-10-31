@@ -2,8 +2,6 @@ package com.cotra.common;
 
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.cotra.auth.dto.ErrorResponse;
-
 import java.sql.SQLException;
 
 import org.springframework.http.HttpStatus;
@@ -38,6 +36,7 @@ public class GlobalExceptionHandler {
             case "UNAUTHENTICATED":
                 status = HttpStatus.UNAUTHORIZED;
                 break;
+            case "USER_NOT_FOUND":
             case "TRIP_NOT_FOUND":
                 status = HttpStatus.NOT_FOUND;
                 break;

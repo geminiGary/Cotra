@@ -1,6 +1,8 @@
-package com.cotra.auth.dto;
+package com.cotra.user.dto;
 
 import java.time.LocalDateTime;
+
+import com.cotra.user.User;
 
 public class UserResponse {
     private long id;
@@ -8,11 +10,11 @@ public class UserResponse {
     private String nickname;
     private LocalDateTime createdAt;
 
-    public UserResponse(long id, String username, String nickname, LocalDateTime createdAt) {
-        this.id = id;
-        this.username = username;
-        this.nickname = nickname;
-        this.createdAt = createdAt;
+    public UserResponse(User user) {
+        this.id = user.getId();
+        this.username = user.getUsername();
+        this.nickname = user.getNickname();
+        this.createdAt = user.getCreatedAt();
     }
 
     public long getId() {

@@ -1,0 +1,38 @@
+{
+  "fileKey": "vwQUTjHosZQdmw2FkGCfuh",
+  "frames": {
+    "detail": "47:1090",
+    "searchResults": "80:267",
+    "edit": "80:1363",
+    "deleteDialog": "80:390"
+  },
+  "newExports": {
+    "query-paper-title.png": {
+      "nodeId": "47:1173",
+      "width": 1224,
+      "height": 120
+    },
+    "detail-paper-outline-title.svg": {
+      "nodeId": "47:1204",
+      "width": 1344,
+      "height": 772
+    }
+  },
+  "reusedExports": [
+    "profile/figma/avatar-nav.png",
+    "trips/figma/create-button.svg",
+    "trips/figma/create-paper.png",
+    "trips/figma/poster-paper.png",
+    "trips/figma/poster-sun.svg",
+    "trips/figma/travel-brand-mark.svg",
+    "trips/figma/card-paper.png",
+    "trips/figma/lake-illustration.png",
+    "trips/figma/lake-extension.png",
+    "trips/figma/title-ribbon.svg",
+    "trips/figma/ribbon-fold.svg",
+    "trips/figma/page-paper.png",
+    "trips/figma/query-button.png",
+    "trips/figma/village.png",
+    "trips/figma/sailing.png"
+  ]
+}

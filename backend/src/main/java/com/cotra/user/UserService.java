@@ -1,6 +1,7 @@
 package com.cotra.user;
 
 import java.sql.SQLException;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
@@ -12,6 +13,14 @@ public class UserService {
 
     public UserService(UserDao userDao) {
         this.userDao = userDao;
+    }
+
+    public User getUserById(long id) throws SQLException {
+        Optional<User> optionalUser = userDao.findById(id);
+        if (optionalUser.isEmpty()) {
+            throw new ApiException("USER_NOT_FOUND", "用户不存在");
+        }
+        return optionalUser.get();
     }
 
     public User updateNickname(long userId, String nickname)
@@ -33,5 +42,5 @@ public class UserService {
         userDao.updateNickname(userId, normalized);
 
         return userDao.findById(userId).orElseThrow(() -> new ApiException("UNAUTHENTICATED", "登录状态已失效"));
-}
+    }
 }
