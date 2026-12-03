@@ -16,9 +16,9 @@ public class TripService {
         this.tripDao = tripDao;
     }
 
-    public Trip getById(long tripId, Long currentUserId)
+    public Trip getById(long tripId, long currentUserId)
             throws SQLException {
-        if (currentUserId == null) {
+        if (currentUserId == 0) {
             throw new ApiException("UNAUTHENTICATED", "请先登录");
         }
         if (tripId <= 0) {
@@ -35,8 +35,8 @@ public class TripService {
         return trip;
     }
 
-    public Trip create(Long currentUserId, String title, LocalDateTime startTime, LocalDateTime endTime, String description) throws SQLException {
-        if (currentUserId == null) {
+    public Trip create(long currentUserId, String title, LocalDateTime startTime, LocalDateTime endTime, String description) throws SQLException {
+        if (currentUserId == 0) {
             throw new ApiException("UNAUTHENTICATED", "请先登录");
         }
         if (title == null) {
@@ -75,7 +75,7 @@ public class TripService {
 
     public Trip update(
         long tripId,
-        Long currentUserId,
+        long currentUserId,
         String title,
         LocalDateTime startTime,
         LocalDateTime endTime,
@@ -116,7 +116,7 @@ public class TripService {
         return getById(tripId, currentUserId);
     }
 
-    public void delete(long tripId, Long currentUserId) throws SQLException {
+    public void delete(long tripId, long currentUserId) throws SQLException {
         getById(tripId, currentUserId);
 
         int deleteRows = tripDao.delete(tripId, currentUserId);

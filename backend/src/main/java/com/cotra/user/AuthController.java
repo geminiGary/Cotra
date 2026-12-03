@@ -10,15 +10,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.cotra.common.ApiException;
+import com.cotra.common.AuthSession;
+import com.cotra.common.CurrentUserId;
 import com.cotra.user.dto.LoginRequest;
 import com.cotra.user.dto.RegisterRequest;
 import com.cotra.user.dto.UserResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 
-@RestController 
+@RestController
 @RequestMapping("/api/auth")
 public class AuthController {
     private final AuthService authService;
@@ -31,57 +31,27 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<UserResponse> register(@RequestBody RegisterRequest body) throws SQLException {
-        String username = body.getUsername();
-        String password = body.getPassword();
-
-        long userId = authService.register(username, password);
+        long userId = authService.register(body.getUsername(), body.getPassword());
         User user = userService.getUserById(userId);
-        UserResponse userResponse = new UserResponse(user);
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(userResponse);
+        return ResponseEntity.status(HttpStatus.CREATED).body(new UserResponse(user));
     }
 
-    @PostMapping ("/login")
+    @PostMapping("/login")
     public ResponseEntity<UserResponse> login(@RequestBody LoginRequest body, HttpServletRequest request) throws SQLException {
-        String username = body.getUsername();
-        String password = body.getPassword();
-
-        User user = authService.login(username, password);
-        HttpSession session = request.getSession(true);
-        request.changeSessionId();
-        session.setAttribute("userId", user.getId());
-
-        UserResponse userResponse = new UserResponse(user);
-
-        return ResponseEntity.ok(userResponse);
+        User user = authService.login(body.getUsername(), body.getPassword());
+        AuthSession.establish(request, user.getId());
+        return ResponseEntity.ok(new UserResponse(user));
     }
 
     @GetMapping("/me")
-    public ResponseEntity<UserResponse> me(HttpServletRequest request) throws SQLException {
-        HttpSession session = request.getSession(false);
-        if (session == null || !(session.getAttribute("userId") instanceof Long userId)) {
-            throw new ApiException("UNAUTHENTICATED", "请先登录");
-        }
-
-        try {
-            User user = userService.getUserById(userId);
-            return ResponseEntity.ok(new UserResponse(user));
-        } catch (ApiException exception) {
-            if ("USER_NOT_FOUND".equals(exception.getCode())) {
-                session.invalidate();
-                throw new ApiException("UNAUTHENTICATED", "登录状态已失效");
-            }
-            throw exception;
-        }
+    public ResponseEntity<UserResponse> me(@CurrentUserId long currentUserId) throws SQLException {
+        User user = userService.getUserById(currentUserId);
+        return ResponseEntity.ok(new UserResponse(user));
     }
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        if (session != null) {
-            session.invalidate();
-        }
-
+        AuthSession.invalidate(request);
         return ResponseEntity.noContent().build();
     }
 }

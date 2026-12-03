@@ -99,4 +99,17 @@ public class UserDao {
                 statement.executeUpdate();
             }
     }
+
+    public boolean existsActiveById(long id) throws SQLException {
+        String sql = "SELECT 1 FROM users WHERE id = ? AND is_deleted = 0";
+
+        try (Connection conn = this.dataSource.getConnection();
+            PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setLong(1, id);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                return resultSet.next();
+            }
+        }
+    }
 }

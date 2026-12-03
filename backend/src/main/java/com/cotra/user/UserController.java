@@ -8,15 +8,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.cotra.common.ApiException;
+import com.cotra.common.CurrentUserId;
 import com.cotra.user.dto.UpdateNicknameRequest;
 import com.cotra.user.dto.UserResponse;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
-
-@RestController 
-@RequestMapping ("/api/users")
+@RestController
+@RequestMapping("/api/users")
 public class UserController {
     private final UserService userService;
 
@@ -24,16 +21,11 @@ public class UserController {
         this.userService = userService;
     }
 
-    @PatchMapping ("/me/nickname")
-    public ResponseEntity<UserResponse> updateNickname(@RequestBody UpdateNicknameRequest body, HttpServletRequest request) throws SQLException {
-        HttpSession session = request.getSession(false);
-
-        if (session == null || !(session.getAttribute("userId") instanceof Long userId)) {
-            throw new ApiException("UNAUTHENTICATED", "请先登录");
-        }
-
-        User user = userService.updateNickname(userId, body.getNickname());
-        
+    @PatchMapping("/me/nickname")
+    public ResponseEntity<UserResponse> updateNickname(
+            @RequestBody UpdateNicknameRequest body,
+            @CurrentUserId long currentUserId) throws SQLException {
+        User user = userService.updateNickname(currentUserId, body.getNickname());
         return ResponseEntity.ok(new UserResponse(user));
     }
 }
