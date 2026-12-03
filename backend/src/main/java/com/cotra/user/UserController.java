@@ -21,11 +21,11 @@ public class UserController {
         this.userService = userService;
     }
 
-    @PatchMapping("/me/nickname")
+        @PatchMapping("/me/nickname")
     public ResponseEntity<UserResponse> updateNickname(
             @RequestBody UpdateNicknameRequest body,
             @CurrentUserId long currentUserId) throws SQLException {
-        User user = userService.updateNickname(currentUserId, body.getNickname());
-        return ResponseEntity.ok(new UserResponse(user));
+        User user = userService.updateNickname(currentUserId, body.nickname());
+        return ResponseEntity.ok(UserResponse.from(user));
     }
 }

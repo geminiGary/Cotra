@@ -14,9 +14,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.cotra.common.CurrentUserId;
-import com.cotra.trip.dto.CreateTripRequest;
+import com.cotra.trip.dto.TripRequest;
 import com.cotra.trip.dto.TripResponse;
-import com.cotra.trip.dto.UpdateTripRequest;
+
 
 @RestController
 @RequestMapping("/api/trips")
@@ -27,42 +27,42 @@ public class TripController {
         this.tripService = tripService;
     }
 
-    @GetMapping("/{tripId}")
+       @GetMapping("/{tripId}")
     public ResponseEntity<TripResponse> getById(
             @PathVariable("tripId") long tripId,
             @CurrentUserId long currentUserId) throws SQLException {
         Trip trip = tripService.getById(tripId, currentUserId);
-        return ResponseEntity.ok(new TripResponse(trip));
+        return ResponseEntity.ok(TripResponse.from(trip));
     }
 
     @PostMapping
     public ResponseEntity<TripResponse> create(
-            @RequestBody CreateTripRequest body,
+            @RequestBody TripRequest body,
             @CurrentUserId long currentUserId) throws SQLException {
         Trip trip = tripService.create(
                 currentUserId,
-                body.getTitle(),
-                body.getStartTime(),
-                body.getEndTime(),
-                body.getDescription()
+                body.title(),
+                body.startTime(),
+                body.endTime(),
+                body.description()
         );
-        return ResponseEntity.status(HttpStatus.CREATED).body(new TripResponse(trip));
+        return ResponseEntity.status(HttpStatus.CREATED).body(TripResponse.from(trip));
     }
 
     @PutMapping("/{tripId}")
     public ResponseEntity<TripResponse> update(
             @PathVariable("tripId") long tripId,
-            @RequestBody UpdateTripRequest body,
+            @RequestBody TripRequest body,
             @CurrentUserId long currentUserId) throws SQLException {
         Trip trip = tripService.update(
                 tripId,
                 currentUserId,
-                body.getTitle(),
-                body.getStartTime(),
-                body.getEndTime(),
-                body.getDescription()
+                body.title(),
+                body.startTime(),
+                body.endTime(),
+                body.description()
         );
-        return ResponseEntity.ok(new TripResponse(trip));
+        return ResponseEntity.ok(TripResponse.from(trip));
     }
 
     @DeleteMapping("/{tripId}")

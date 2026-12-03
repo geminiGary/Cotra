@@ -31,22 +31,22 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<UserResponse> register(@RequestBody RegisterRequest body) throws SQLException {
-        long userId = authService.register(body.getUsername(), body.getPassword());
+        long userId = authService.register(body.username(), body.password());
         User user = userService.getUserById(userId);
-        return ResponseEntity.status(HttpStatus.CREATED).body(new UserResponse(user));
+        return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(user));
     }
 
     @PostMapping("/login")
     public ResponseEntity<UserResponse> login(@RequestBody LoginRequest body, HttpServletRequest request) throws SQLException {
-        User user = authService.login(body.getUsername(), body.getPassword());
+        User user = authService.login(body.username(), body.password());
         AuthSession.establish(request, user.getId());
-        return ResponseEntity.ok(new UserResponse(user));
+        return ResponseEntity.ok(UserResponse.from(user));
     }
 
     @GetMapping("/me")
     public ResponseEntity<UserResponse> me(@CurrentUserId long currentUserId) throws SQLException {
         User user = userService.getUserById(currentUserId);
-        return ResponseEntity.ok(new UserResponse(user));
+        return ResponseEntity.ok(UserResponse.from(user));
     }
 
     @PostMapping("/logout")
