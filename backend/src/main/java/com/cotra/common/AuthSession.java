@@ -25,7 +25,7 @@ public final class AuthSession {
     public static long requireUserId(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session == null || !(session.getAttribute(USER_ID) instanceof Long userId)) {
-            throw new ApiException("UNAUTHENTICATED", "请先登录");
+            throw new ApiException(ErrorCode.UNAUTHENTICATED);
         }
         return userId;
     }

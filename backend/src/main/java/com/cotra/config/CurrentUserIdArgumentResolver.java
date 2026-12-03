@@ -10,6 +10,7 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 import com.cotra.common.ApiException;
 import com.cotra.common.AuthSession;
 import com.cotra.common.CurrentUserId;
+import com.cotra.common.ErrorCode;
 import com.cotra.user.UserDao;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,13 +39,13 @@ public class CurrentUserIdArgumentResolver implements HandlerMethodArgumentResol
 
         HttpServletRequest request = webRequest.getNativeRequest(HttpServletRequest.class);
         if (request == null) {
-            throw new ApiException("UNAUTHENTICATED", "请先登录");
+            throw new ApiException(ErrorCode.UNAUTHENTICATED);
         }
 
         long userId = AuthSession.requireUserId(request);
         if (!userDao.existsActiveById(userId)) {
             AuthSession.invalidate(request);
-            throw new ApiException("UNAUTHENTICATED", "登录状态已失效");
+            throw new ApiException(ErrorCode.UNAUTHENTICATED, "登录状态已失效");
         }
         return userId;
     }

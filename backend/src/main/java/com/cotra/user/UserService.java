@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 import com.cotra.common.ApiException;
+import com.cotra.common.ErrorCode;
 
 @Service
 public class UserService {
@@ -18,7 +19,7 @@ public class UserService {
     public User getUserById(long id) throws SQLException {
         Optional<User> optionalUser = userDao.findById(id);
         if (optionalUser.isEmpty()) {
-            throw new ApiException("USER_NOT_FOUND", "用户不存在");
+            throw new ApiException(ErrorCode.NOT_FOUND, "用户不存在");
         }
         return optionalUser.get();
     }
@@ -26,21 +27,21 @@ public class UserService {
     public User updateNickname(long userId, String nickname)
         throws SQLException {
         if (nickname == null) {
-            throw new ApiException("INVALID_INPUT", "请输入昵称");
+            throw new ApiException(ErrorCode.INVALID_INPUT, "请输入昵称");
         }
 
         String normalized = nickname.strip();
 
         if (normalized.isEmpty()) {
-            throw new ApiException("INVALID_INPUT", "昵称不能为空");
+            throw new ApiException(ErrorCode.INVALID_INPUT, "昵称不能为空");
         }
 
         if (normalized.codePointCount(0, normalized.length()) > 50) {
-            throw new ApiException("INVALID_INPUT", "昵称不能超过50个字符");
+            throw new ApiException(ErrorCode.INVALID_INPUT, "昵称不能超过50个字符");
         }
 
         userDao.updateNickname(userId, normalized);
 
-        return userDao.findById(userId).orElseThrow(() -> new ApiException("UNAUTHENTICATED", "登录状态已失效"));
+        return userDao.findById(userId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHENTICATED, "登录状态已失效"));
     }
 }

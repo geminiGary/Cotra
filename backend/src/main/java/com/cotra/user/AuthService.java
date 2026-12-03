@@ -8,6 +8,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.cotra.common.ApiException;
+import com.cotra.common.ErrorCode;
 
 @Service 
 public class AuthService {
@@ -30,7 +31,7 @@ public class AuthService {
             return userDao.insert(validUsername, passwordHash);
         } catch (SQLException exception) {
             if (exception.getErrorCode() == 1062) {
-                throw new ApiException("USERNAME_TAKEN", "用户名已存在");
+                throw new ApiException(ErrorCode.USERNAME_TAKEN);
             }
             throw exception;
         }
@@ -42,12 +43,12 @@ public class AuthService {
 
         Optional<User> optionalUser = userDao.findByUsername(validUsername);
         if (optionalUser.isEmpty()) {
-            throw new ApiException("INVALID_CREDENTIALS", "用户不存在");
+            throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
         }
 
         User user = optionalUser.get();
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
-            throw new ApiException("INVALID_CREDENTIALS", "密码错误");
+            throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
         }
 
         return user;
@@ -55,16 +56,16 @@ public class AuthService {
 
     private String normalizeUsername(String username) {
         if (username == null) {
-            throw new ApiException("INVALID_INPUT", "用户名不合法");
+            throw new ApiException(ErrorCode.INVALID_INPUT, "用户名不合法");
         }
 
         String normalizedUsername = username.strip();
         if (normalizedUsername.isEmpty()) {
-            throw new ApiException("INVALID_INPUT", "用户名不合法");
+            throw new ApiException(ErrorCode.INVALID_INPUT, "用户名不合法");
         }
 
         if (normalizedUsername.codePointCount(0, normalizedUsername.length()) > 50) {
-            throw new ApiException("INVALID_INPUT", "用户名过长");
+            throw new ApiException(ErrorCode.INVALID_INPUT, "用户名过长");
         }
 
         return normalizedUsername;
@@ -72,11 +73,11 @@ public class AuthService {
 
     private void validatePasswordInput(String password) {
         if (password == null || password.isEmpty()) {
-            throw new ApiException("INVALID_INPUT", "密码错误");
+            throw new ApiException(ErrorCode.INVALID_INPUT, "密码错误");
         }
 
         if (password.getBytes(StandardCharsets.UTF_8).length > 72 || password.getBytes(StandardCharsets.UTF_8).length < 4) {
-            throw new ApiException("INVALID_INPUT", "密码长度不符合");
+            throw new ApiException(ErrorCode.INVALID_INPUT, "密码长度不符合");
         }
     }
 }
