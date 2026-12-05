@@ -1,12 +1,15 @@
-package com.cotra.common;
+package com.cotra.auth;
+
+import com.cotra.common.ApiException;
+import com.cotra.common.ErrorCode;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
-public final class AuthSession {
+public final class SessionManager {
     public static final String USER_ID = "userId";
 
-    private AuthSession() {
+    private SessionManager() {
     }
 
     public static void establish(HttpServletRequest request, long userId) {

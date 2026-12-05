@@ -1,4 +1,4 @@
-package com.cotra.user;
+package com.cotra.auth;
 
 import java.sql.SQLException;
 
@@ -10,10 +10,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.cotra.common.AuthSession;
-import com.cotra.common.CurrentUserId;
-import com.cotra.user.dto.LoginRequest;
-import com.cotra.user.dto.RegisterRequest;
+import com.cotra.auth.dto.LoginRequest;
+import com.cotra.auth.dto.RegisterRequest;
+import com.cotra.user.User;
+import com.cotra.user.UserService;
 import com.cotra.user.dto.UserResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,19 +39,19 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<UserResponse> login(@RequestBody LoginRequest body, HttpServletRequest request) throws SQLException {
         User user = authService.login(body.username(), body.password());
-        AuthSession.establish(request, user.getId());
+        SessionManager.establish(request, user.getId());
         return ResponseEntity.ok(UserResponse.from(user));
     }
 
     @GetMapping("/me")
-    public ResponseEntity<UserResponse> me(@CurrentUserId long currentUserId) throws SQLException {
+    public ResponseEntity<UserResponse> me(@LoginUser long currentUserId) throws SQLException {
         User user = userService.getUserById(currentUserId);
         return ResponseEntity.ok(UserResponse.from(user));
     }
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request) {
-        AuthSession.invalidate(request);
+        SessionManager.invalidate(request);
         return ResponseEntity.noContent().build();
     }
 }

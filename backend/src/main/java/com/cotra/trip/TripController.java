@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.cotra.common.CurrentUserId;
+import com.cotra.auth.LoginUser;
 import com.cotra.trip.dto.TripRequest;
 import com.cotra.trip.dto.TripResponse;
 
@@ -27,10 +27,10 @@ public class TripController {
         this.tripService = tripService;
     }
 
-       @GetMapping("/{tripId}")
+    @GetMapping("/{tripId}")
     public ResponseEntity<TripResponse> getById(
             @PathVariable("tripId") long tripId,
-            @CurrentUserId long currentUserId) throws SQLException {
+            @LoginUser long currentUserId) throws SQLException {
         Trip trip = tripService.getById(tripId, currentUserId);
         return ResponseEntity.ok(TripResponse.from(trip));
     }
@@ -38,7 +38,7 @@ public class TripController {
     @PostMapping
     public ResponseEntity<TripResponse> create(
             @RequestBody TripRequest body,
-            @CurrentUserId long currentUserId) throws SQLException {
+            @LoginUser long currentUserId) throws SQLException {
         Trip trip = tripService.create(
                 currentUserId,
                 body.title(),
@@ -53,7 +53,7 @@ public class TripController {
     public ResponseEntity<TripResponse> update(
             @PathVariable("tripId") long tripId,
             @RequestBody TripRequest body,
-            @CurrentUserId long currentUserId) throws SQLException {
+            @LoginUser long currentUserId) throws SQLException {
         Trip trip = tripService.update(
                 tripId,
                 currentUserId,
@@ -68,7 +68,7 @@ public class TripController {
     @DeleteMapping("/{tripId}")
     public ResponseEntity<Void> delete(
             @PathVariable("tripId") long tripId,
-            @CurrentUserId long currentUserId) throws SQLException {
+            @LoginUser long currentUserId) throws SQLException {
         tripService.delete(tripId, currentUserId);
         return ResponseEntity.noContent().build();
     }

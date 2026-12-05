@@ -1,4 +1,4 @@
-package com.cotra.user;
+package com.cotra.auth;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 
 import com.cotra.common.ApiException;
 import com.cotra.common.ErrorCode;
+import com.cotra.user.User;
+import com.cotra.user.UserDao;
 
 @Service 
 public class AuthService {
