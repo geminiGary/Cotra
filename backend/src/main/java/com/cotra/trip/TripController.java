@@ -1,6 +1,7 @@
 package com.cotra.trip;
 
 import java.sql.SQLException;
+import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -11,11 +12,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.cotra.auth.LoginUser;
 import com.cotra.trip.dto.TripRequest;
 import com.cotra.trip.dto.TripResponse;
+import com.cotra.trip.dto.TripSummaryResponse;
 
 
 @RestController
@@ -33,6 +36,13 @@ public class TripController {
             @LoginUser long currentUserId) throws SQLException {
         Trip trip = tripService.getById(tripId, currentUserId);
         return ResponseEntity.ok(TripResponse.from(trip));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<TripSummaryResponse>> listMyTrips(
+            @RequestParam(name = "role", required = false) String role,
+            @LoginUser long currentUserId) throws SQLException {
+        return ResponseEntity.ok(tripService.listMyTrips(currentUserId, role));
     }
 
     @PostMapping
