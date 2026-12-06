@@ -4,7 +4,7 @@ import TravelBrand from './TravelBrand.vue'
 import CollageButton from '@/components/auth/CollageButton.vue'
 import paper from '@/assets/trips/figma/create-paper.png'
 
-const props = defineProps({ modelValue: Boolean, title: { type: String, default: '' }, loading: Boolean, error: { type: String, default: '' } })
+const props = defineProps({ modelValue: Boolean, title: { type: String, default: '' }, heading: { type: String, default: '删除这趟旅行？' }, message: { type: String, default: '' }, confirmLabel: { type: String, default: '删除旅行' }, loadingLabel: { type: String, default: '正在删除…' }, loading: Boolean, error: { type: String, default: '' } })
 const emit = defineEmits(['update:modelValue', 'confirm'])
 const cancel = ref(null)
 function close() { if (!props.loading) emit('update:modelValue', false) }
@@ -12,19 +12,19 @@ function focusCancel() { nextTick(() => cancel.value?.focus()) }
 </script>
 
 <template>
-  <el-dialog :model-value="modelValue" class="trip-delete-dialog" modal-class="logout-dialog-overlay" title="删除这趟旅行？" align-center append-to-body destroy-on-close :show-close="false" :close-on-click-modal="!loading" :close-on-press-escape="!loading" @update:model-value="close" @opened="focusCancel">
+  <el-dialog :model-value="modelValue" class="trip-delete-dialog" modal-class="logout-dialog-overlay" :title="heading" align-center append-to-body destroy-on-close :show-close="false" :close-on-click-modal="!loading" :close-on-press-escape="!loading" @update:model-value="close" @opened="focusCancel">
     <template #header="{ titleId }">
       <img class="trip-delete-dialog__paper" :src="paper" width="824" height="735" alt="" aria-hidden="true" />
       <TravelBrand :scale=".625" />
-      <h2 :id="titleId">删除这趟旅行？</h2>
+      <h2 :id="titleId">{{ heading }}</h2>
       <div class="trip-delete-dialog__line" aria-hidden="true"></div>
     </template>
-    <p class="trip-delete-dialog__message">“{{ title }}”将被永久删除。</p>
+    <p class="trip-delete-dialog__message">{{ message || `“${title}”将被永久删除。` }}</p>
     <p v-if="error" class="trip-delete-dialog__error" role="alert">{{ error }}</p>
     <template #footer>
       <div class="trip-delete-dialog__actions">
         <button ref="cancel" class="trip-delete-dialog__cancel" type="button" :disabled="loading" @click="close">取消</button>
-        <CollageButton variant="travel" type="button" :loading="loading" loading-text="正在删除…" @click="emit('confirm')">删除旅行</CollageButton>
+        <CollageButton variant="travel" type="button" :loading="loading" :loading-text="loadingLabel" @click="emit('confirm')">{{ confirmLabel }}</CollageButton>
       </div>
     </template>
   </el-dialog>
