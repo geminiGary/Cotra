@@ -1,0 +1,55 @@
+{
+  "fileKey": "vwQUTjHosZQdmw2FkGCfuh",
+  "pageId": "93:529",
+  "frames": {
+    "list": "93:530",
+    "listEmpty": "97:661",
+    "ownerDetail": "96:346",
+    "memberDetail": "96:388",
+    "mobileList": "97:709",
+    "mobileMembers": "98:1016",
+    "removeDialog": "97:687",
+    "leaveDialog": "97:698",
+    "addError": "98:1118"
+  },
+  "components": {
+    "tripCard": "93:554",
+    "filter": "93:568",
+    "memberRow": "93:570",
+    "membersPanel": "96:249",
+    "memberRowMobile": "98:1004"
+  },
+  "artwork": {
+    "file": "companions-collage.png",
+    "nodeId": "93:553",
+    "slotNodeId": "95:213",
+    "width": 1536,
+    "height": 864,
+    "sha256": "8e205090e38da26ae3e08275f2ecf865e62918239fd029c06aed8849ffef3ff0",
+    "provider": "Figma AI"
+  },
+  "reusedAssets": [
+    "create-button.svg",
+    "page-paper.png",
+    "card-paper.png",
+    "query-paper-title.png",
+    "query-button.png",
+    "title-ribbon.svg",
+    "ribbon-fold.svg",
+    "lake-illustration.png",
+    "lake-extension.png",
+    "create-paper.png",
+    "poster-paper.png",
+    "poster-sun.svg",
+    "travel-brand-mark.svg",
+    "village.png",
+    "sailing.png",
+    "profile/figma/avatar-nav.png"
+  ],
+  "api": [
+    "GET /api/trips?role=all|owner|member",
+    "GET /api/trips/{tripId}/members",
+    "POST /api/trips/{tripId}/members",
+    "DELETE /api/trips/{tripId}/members/{userId}"
+  ]
+}

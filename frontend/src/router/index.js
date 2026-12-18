@@ -8,15 +8,16 @@ const routes = [
   {
     path: '/',
     component: () => import('@/layout/AppLayout.vue'),
-    redirect: '/login',
+    redirect: '/trips',
     children: [
+      { path: 'trips', name: 'trips', component: () => import('@/views/TripListView.vue'), meta: { title: '我的旅行' } },
       { path: 'profile', name: 'profile', component: () => import('@/views/ProfileView.vue'), meta: { title: '我的账号' } },
       { path: 'trip-edit/:tripId', name: 'trip-edit', component: () => import('@/views/TripCreateView.vue'), props: { editing: true }, meta: { title: '编辑旅行' } },
       { path: 'trip-create', name: 'trip-create', component: () => import('@/views/TripCreateView.vue'), meta: { title: '新建旅行' } },
       { path: 'trip-detail/:tripId?', name: 'trip-detail', component: () => import('@/views/TripDetailView.vue'), meta: { title: '查看旅行' } }
     ]
   },
-  { path: '/:pathMatch(.*)*', redirect: '/profile' }
+  { path: '/:pathMatch(.*)*', redirect: '/trips' }
 ]
 
 const router = createRouter({ history: createWebHistory(), routes })

@@ -22,12 +22,13 @@
 ```bash
 mysql -h 127.0.0.1 -P 3306 -u root -p --default-character-set=utf8mb4 < backend/database/init.sql
 mysql -h 127.0.0.1 -P 3306 -u root -p --default-character-set=utf8mb4 cotra < backend/database/schema.sql
-mysql -h 127.0.0.1 -P 3306 -u root -p --default-character-set=utf8mb4 cotra < backend/database/seed.sql
+mysql -h 127.0.0.1 -P 3306 -u root -p --default-character-set=utf8mb4 cotra < backend/database/trigger.sql
+mysql -h 127.0.0.1 -P 3306 -u root -p --default-character-set=utf8mb4 cotra < backend/database/view.sql
 ```
 
 ### 什么时候需要重新执行
 
-- 新环境：先执行 `init.sql`，再执行 `schema.sql`；需要测试账号时执行 `seed.sql`。
-- 只需要导入或修复样例账号：执行 `seed.sql`，无需重建表。
+- 新环境：先执行 `init.sql`，再执行 `schema.sql`
+
 - 表结构发生变化且需要保留数据：编写有针对性的迁移 SQL；不要直接重跑 `schema.sql`。
-- 明确需要清空重建数据库：备份需要保留的数据后执行 `schema.sql`；`seed.sql` 只能补充样例账号，不能恢复被删除的业务数据。
+- 明确需要清空重建数据库：备份需要保留的数据后执行 `schema.sql`

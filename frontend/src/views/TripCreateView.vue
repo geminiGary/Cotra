@@ -21,6 +21,7 @@ const tripId = String(route.params.tripId || '')
 const draftKey = props.editing ? `cotra:trip-edit:${ownerId}:${tripId}` : `cotra:trip-create:${ownerId}`
 const loadState = ref(props.editing ? 'loading' : 'ready')
 const loadMessage = ref('')
+const loadRetryable = ref(true)
 const loadController = new AbortController()
 const form = reactive({ title: '', startTime: '', endTime: '', description: '' })
 const errors = reactive({ title: '', startTime: '', endTime: '', description: '' })
@@ -32,8 +33,8 @@ const titleInput = ref(null)
 const startInput = ref(null)
 const endInput = ref(null)
 const descriptionInput = ref(null)
-const titleLength = computed(() => Array.from(form.title).length)
-const descriptionLength = computed(() => Array.from(form.description).length)
+const titleLength = computed(() => form.title.length)
+const descriptionLength = computed(() => form.description.length)
 
 function dateOnly(value) { return typeof value === 'string' ? value.slice(0, 10) : '' }
 // Keep calendar dates local; the current API accepts LocalDateTime values.
@@ -54,10 +55,11 @@ if (!props.editing) restoreDraft()
 
 async function loadEdit() {
   loadState.value = 'loading'
-  if (!/^[1-9]\d{0,18}$/.test(tripId) || BigInt(tripId) > 9223372036854775807n) { loadMessage.value = '旅行链接无效'; loadState.value = 'error'; return }
+  if (!/^[1-9]\d{0,18}$/.test(tripId) || BigInt(tripId) > 9223372036854775807n) { loadMessage.value = '旅行链接无效'; loadRetryable.value = false; loadState.value = 'error'; return }
   try {
     const trip = await getTrip(tripId, loadController.signal)
     if (loadController.signal.aborted) return
+    if (String(trip.creatorId) !== String(ownerId)) { loadMessage.value = '仅创建者可编辑旅行'; loadRetryable.value = false; loadState.value = 'error'; return }
     for (const key of Object.keys(form)) form[key] = ['startTime', 'endTime'].includes(key) ? dateOnly(trip[key]) : trip[key] || ''
     restoreDraft()
     loadState.value = 'ready'
@@ -68,6 +70,7 @@ async function loadEdit() {
       await router.replace({ path: '/login', query: { redirect: route.fullPath } })
       return
     }
+    loadRetryable.value = ![400, 403, 404].includes(error.response?.status)
     loadMessage.value = ({ 403: '无权修改此旅行', 404: '旅行不存在' })[error.response?.status] || '加载失败，请重试'
     loadState.value = 'error'
   }
@@ -78,10 +81,10 @@ onBeforeUnmount(() => loadController.abort())
 function validate() {
   Object.keys(errors).forEach(key => { errors[key] = '' })
   if (!form.title.trim()) errors.title = '请输入旅行标题'
-  else if (Array.from(form.title.trim()).length > 100) errors.title = '标题最多 100 字'
+  else if (form.title.trim().length > 100) errors.title = '标题最多 100 字'
   if (!form.startTime) errors.startTime = '请选择开始日期'
   if (form.endTime && form.startTime && form.endTime < form.startTime) errors.endTime = '结束日期不能早于开始日期'
-  if (Array.from(form.description.trim()).length > 500) errors.description = '说明最多 500 字'
+  if (form.description.trim().length > 500) errors.description = '说明最多 500 字'
   const first = Object.keys(errors).find(key => errors[key])
   if (first) ({ title: titleInput, startTime: startInput, endTime: endInput, description: descriptionInput })[first].value?.focus()
   return !first
@@ -109,6 +112,10 @@ async function submit() {
       const field = message.includes('标题') ? 'title' : message.includes('结束') ? 'endTime' : message.includes('开始') ? 'startTime' : message.includes('说明') ? 'description' : null
       if (field) errors[field] = message
       else serverError.value = message
+    } else if (props.editing && [403, 404].includes(status)) {
+      loadRetryable.value = false
+      loadMessage.value = status === 403 ? '仅创建者可编辑旅行' : '旅行不存在'
+      loadState.value = 'error'
     } else {
       serverError.value = ({ 403: '无权修改此旅行', 404: '旅行已不存在' })[status] || (props.editing ? '保存失败，请重试' : '创建失败，请重试')
     }
@@ -121,7 +128,7 @@ function returnToTrips() {
   if (props.editing) {
     try { sessionStorage.removeItem(draftKey) } catch { /* The current editor can still be closed. */ }
   }
-  router.push(props.editing ? { name: 'trip-detail', params: { tripId } } : '/trip-detail')
+  router.push(props.editing ? { name: 'trip-detail', params: { tripId } } : '/trips')
 }
 function loginAgain() { router.push({ path: '/login', query: { redirect: route.fullPath } }) }
 onBeforeRouteLeave(() => !saving.value || submitted.value)
@@ -136,7 +143,7 @@ onBeforeRouteLeave(() => !saving.value || submitted.value)
     </header>
 
     <div v-if="loadState === 'loading'" class="trip-create__load" role="status">加载中…</div>
-    <div v-else-if="loadState === 'error'" class="trip-create__load" role="alert"><p>{{ loadMessage }}</p><button type="button" @click="loadEdit">重试</button></div>
+    <div v-else-if="loadState === 'error'" class="trip-create__load" role="alert"><p>{{ loadMessage }}</p><button v-if="loadRetryable" type="button" @click="loadEdit">重试</button><router-link v-else to="/trips">返回我的旅行</router-link></div>
     <div v-else class="trip-create__columns">
       <form class="trip-create__form" novalidate :aria-busy="saving" @submit.prevent="submit">
         <img class="trip-create__paper" :src="createPaper" width="824" height="735" alt="" aria-hidden="true" />
@@ -167,7 +174,7 @@ onBeforeRouteLeave(() => !saving.value || submitted.value)
           </div>
           <div class="trip-create__actions">
             <CollageButton variant="travel" :loading="saving" :disabled="submitted" :loading-text="editing ? '正在保存…' : '正在创建…'">{{ editing ? '保存修改' : '创建旅行' }}</CollageButton>
-            <button class="trip-create__return" type="button" :disabled="saving || submitted" @click="returnToTrips">{{ editing ? '取消' : '返回查看旅行' }}</button>
+            <button class="trip-create__return" type="button" :disabled="saving || submitted" @click="returnToTrips">{{ editing ? '取消' : '返回我的旅行' }}</button>
           </div>
         </fieldset>
       </form>
@@ -195,6 +202,7 @@ onBeforeRouteLeave(() => !saving.value || submitted.value)
 .trip-create { width: calc(100% - 96px); max-width: 1280px; margin: 0 auto; padding-top: 44px; }
 .trip-create__load { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 32px; padding: 20px 24px; border-radius: 8px; background: #f7eedc; font-size: 20px; line-height: 32px; }
 .trip-create__load p { margin: 0; }
+.trip-create__load a { color: #0043e0; font: inherit; text-decoration: none; }
 .trip-create__load button { border: 1px solid #0043e0; border-radius: 6px; padding: 8px 16px; background: #fbf9f4; color: #0043e0; font: inherit; cursor: pointer; }
 .trip-create__heading h1 { margin: 0; font-size: 64px; font-weight: 900; line-height: 88px; }
 .trip-create__underline { width: 116px; height: 6px; margin-top: 12px; background: var(--cotra-color-yellow); }

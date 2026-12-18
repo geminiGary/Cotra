@@ -126,3 +126,5 @@ CREATE TABLE travel_notes (
 CREATE INDEX idx_expense_trip_time ON expenses (trip_id, expense_time);
 CREATE INDEX idx_share_user_settled ON expense_shares (user_id, is_settled);
 CREATE INDEX idx_photo_trip_order ON photos (trip_id, display_order);
+CREATE INDEX idx_trip_members_user ON trip_members (user_id, trip_id);
+CREATE INDEX idx_trips_create ON trips (creator_id, start_time);

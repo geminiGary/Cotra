@@ -15,7 +15,7 @@ import avatar from '@/assets/profile/figma/avatar-nav.png'
 
 const router = useRouter()
 const route = useRoute()
-const isTripPage = computed(() => ['trip-detail', 'trip-create', 'trip-edit'].includes(route.name))
+const isTripPage = computed(() => ['trips', 'trip-detail', 'trip-create', 'trip-edit'].includes(route.name))
 const isTripDetailPage = computed(() => route.name === 'trip-detail')
 const userStore = useUserStore()
 const loggingOut = ref(false)
@@ -53,12 +53,12 @@ async function onLogout() {
     </template>
     <header class="account-header">
       <div class="account-header__inner">
-        <router-link class="account-header__brand" to="/profile" aria-label="Cotra 首页">
+        <router-link class="account-header__brand" to="/trips" aria-label="Cotra 首页">
           <TravelBrand v-if="isTripPage" class="account-header__travel-brand" />
           <img v-else :src="brand" width="204" height="60" alt="Cotra" />
         </router-link>
         <nav class="account-nav" aria-label="主导航">
-          <router-link class="account-nav__trips" :class="{ 'is-active': isTripDetailPage || route.name === 'trip-edit' }" to="/trip-detail">查看旅行</router-link>
+          <router-link class="account-nav__trips" :class="{ 'is-active': ['trips', 'trip-detail', 'trip-edit'].includes(route.name) }" to="/trips">我的旅行</router-link>
           <router-link v-if="isTripPage" class="account-nav__create" to="/trip-create" active-class="is-active">新建旅行</router-link>
         </nav>
         <div class="account-header__user">

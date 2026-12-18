@@ -1,10 +1,12 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { deleteTrip, getTrip } from '@/api/trip'
 import CollageButton from '@/components/auth/CollageButton.vue'
 import TripDeleteDialog from '@/components/trips/TripDeleteDialog.vue'
+import TripMembers from '@/components/trips/TripMembers.vue'
+import { validateTripId } from '@/utils/trip'
 import { useUserStore } from '@/store/user'
 import cardPaper from '@/assets/trips/figma/card-paper.png'
 import lake from '@/assets/trips/figma/lake-illustration.png'
@@ -21,6 +23,8 @@ const queryId = ref('')
 const queryInput = ref(null)
 const inputError = ref('')
 const trip = ref(null)
+const members = ref([])
+const membersBusy = ref(false)
 const state = ref('idle')
 const errorTitle = ref('')
 const retryable = ref(false)
@@ -32,19 +36,17 @@ let alive = true
 
 const start = computed(() => dateOnly(trip.value?.startTime))
 const end = computed(() => dateOnly(trip.value?.endTime))
-// The current API only exposes trips owned by the signed-in account.
-const creatorName = computed(() => trip.value?.creatorNickname?.trim() || userStore.displayName)
+const creatorName = computed(() => {
+  const creator = members.value.find(member => String(member.userId) === String(trip.value?.creatorId))
+  return creator?.nickname?.trim() || creator?.username || ''
+})
+const canManage = computed(() => members.value.some(member => String(member.userId) === String(userStore.userId) && member.role === 'owner'))
 const created = computed(() => String(trip.value?.createdAt || '').replace('T', ' ').slice(0, 16))
 
 function dateOnly(value) { return value ? String(value).slice(0, 10) : '' }
-function validateId(value) {
-  if (!value) return '请输入旅行编号'
-  if (!/^[1-9]\d*$/.test(value)) return '编号须为正整数'
-  if (value.length > 19 || BigInt(value) > 9223372036854775807n) return '编号超出范围'
-  return ''
-}
 
 async function expireSession() {
+  membersBusy.value = false
   userStore.clearSession()
   await router.replace({ path: '/login', query: { redirect: route.fullPath } })
 }
@@ -53,11 +55,12 @@ async function load() {
   activeRequest?.abort()
   activeRequest = null
   trip.value = null
+  members.value = []
   deleteVisible.value = false
   errorTitle.value = ''
   const id = String(route.params.tripId || '')
   queryId.value = id
-  inputError.value = id ? validateId(id) : ''
+  inputError.value = id ? validateTripId(id) : ''
   if (!id || inputError.value) { state.value = 'idle'; return }
   const controller = new AbortController()
   activeRequest = controller
@@ -80,18 +83,28 @@ async function load() {
 }
 
 async function searchTrip() {
-  if (deleting.value) return
+  if (deleting.value || membersBusy.value) return
   const id = queryId.value.trim()
-  inputError.value = validateId(id)
+  inputError.value = validateTripId(id)
   if (inputError.value) { queryInput.value?.focus(); return }
   queryId.value = id
   if (id === route.params.tripId) await load()
   else await router.push({ name: 'trip-detail', params: { tripId: id } })
 }
 function editQuery() { queryInput.value?.focus(); queryInput.value?.select() }
-function openDelete() { deleteError.value = ''; deleteVisible.value = true }
+function openDelete() { if (!canManage.value || membersBusy.value) return; deleteError.value = ''; deleteVisible.value = true }
+function membersAccessLost(status) {
+  membersBusy.value = false
+  members.value = []
+  trip.value = null
+  deleteVisible.value = false
+  state.value = 'error'
+  errorTitle.value = status === 404 ? '旅行不存在' : '已无法访问此旅行'
+  retryable.value = false
+}
+function leftTrip() { membersBusy.value = false; router.replace('/trips') }
 async function confirmDelete() {
-  if (deleting.value || !trip.value) return
+  if (deleting.value || membersBusy.value || !trip.value || !canManage.value) return
   const id = String(trip.value.tripId)
   deleting.value = true
   deleteError.value = ''
@@ -102,7 +115,7 @@ async function confirmDelete() {
     trip.value = null
     ElMessage.success('旅行已删除')
     deleting.value = false
-    await router.replace('/trip-detail')
+    await router.replace('/trips')
   } catch (error) {
     if (!alive) return
     const status = error.response?.status
@@ -114,12 +127,14 @@ async function confirmDelete() {
       errorTitle.value = '旅行已不存在'
       retryable.value = false
     } else {
-      deleteError.value = status === 403 ? '无权删除此旅行' : '删除失败，请重试'
+      if (status === 403) { deleteVisible.value = false; membersAccessLost(403) }
+      else deleteError.value = '删除失败，请重试'
     }
   } finally { deleting.value = false }
 }
 watch(() => route.params.tripId, load, { immediate: true })
-onBeforeRouteLeave(() => !deleting.value)
+onBeforeRouteLeave(() => !deleting.value && !membersBusy.value)
+onBeforeRouteUpdate(() => !deleting.value && !membersBusy.value)
 onBeforeUnmount(() => { alive = false; activeRequest?.abort() })
 </script>
 
@@ -133,10 +148,10 @@ onBeforeUnmount(() => { alive = false; activeRequest?.abort() })
       <img class="trip-search__paper" :src="queryPaper" width="1224" height="120" alt="" aria-hidden="true" />
       <label for="trip-id">旅行编号</label>
       <div class="trip-search__field">
-        <input id="trip-id" ref="queryInput" v-model="queryId" type="text" inputmode="numeric" autocomplete="off" :disabled="deleting" :aria-describedby="inputError ? 'trip-search-error' : undefined" :aria-invalid="Boolean(inputError)" @input="inputError = ''" />
+        <input id="trip-id" ref="queryInput" v-model="queryId" type="text" inputmode="numeric" autocomplete="off" :disabled="deleting || membersBusy" :aria-describedby="inputError ? 'trip-search-error' : undefined" :aria-invalid="Boolean(inputError)" @input="inputError = ''" />
         <p v-if="inputError" id="trip-search-error" class="trip-search__error" role="alert">{{ inputError }}</p>
       </div>
-      <button class="trip-search__button" type="submit" :disabled="state === 'loading' || deleting" :aria-busy="state === 'loading'">
+      <button class="trip-search__button" type="submit" :disabled="state === 'loading' || deleting || membersBusy" :aria-busy="state === 'loading'">
         <img :src="queryButton" width="320" height="72" alt="" aria-hidden="true" />
         <span>{{ state === 'loading' ? '搜索中…' : '搜索旅行' }}</span>
       </button>
@@ -163,14 +178,15 @@ onBeforeUnmount(() => { alive = false; activeRequest?.abort() })
       </dl>
       <section v-if="trip.description?.trim()" class="trip-description" aria-labelledby="trip-description-title"><h4 id="trip-description-title">旅行说明</h4><p>{{ trip.description }}</p></section>
       <dl class="trip-meta">
-        <div><dt>创建者</dt><dd>{{ creatorName }}</dd></div>
+        <div v-if="creatorName"><dt>创建者</dt><dd>{{ creatorName }}</dd></div>
         <div v-if="trip.createdAt"><dt>创建时间</dt><dd><time :datetime="trip.createdAt">{{ created }}</time></dd></div>
       </dl>
-      <div class="trip-card__actions">
+      <div v-if="canManage" class="trip-card__actions">
         <CollageButton variant="travel" :to="{ name: 'trip-edit', params: { tripId: String(trip.tripId) } }">修改旅行</CollageButton>
         <button class="trip-card__delete" type="button" @click="openDelete">删除旅行</button>
       </div>
     </article>
+    <TripMembers v-if="trip" :trip-id="trip.tripId" @loaded="members = $event" @busy="membersBusy = $event" @session-expired="expireSession" @access-lost="membersAccessLost" @left="leftTrip" />
     <TripDeleteDialog v-model="deleteVisible" :title="trip?.title || ''" :loading="deleting" :error="deleteError" @confirm="confirmDelete" />
   </section>
 </template>
