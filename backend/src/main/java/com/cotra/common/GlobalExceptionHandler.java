@@ -38,6 +38,8 @@ public class GlobalExceptionHandler {
                 break;
             case "USER_NOT_FOUND":
             case "TRIP_NOT_FOUND":
+            case "EXPENSE_NOT_FOUND":
+            case "SHARE_NOT_FOUND":
                 status = HttpStatus.NOT_FOUND;
                 break;
             case "FORBIDDEN":
