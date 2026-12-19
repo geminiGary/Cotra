@@ -2,17 +2,25 @@ package com.cotra.photo.dto;
 
 import java.util.List;
 
-/*批量移动照片。locationId 为 null 时转为未分类*/
-public class MovePhotosRequest {
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
-    private List<Integer> photoIds;
-    private Integer locationId;
+/* 通过 visitId 指定到访。兼容只有一次到访的 locationId，两个编号都为空时移回旅行相册。 */
+public class MovePhotosRequest extends PhotoIdsRequest {
 
-    public MovePhotosRequest() {}
+    private final Integer visitId;
+    private final Integer locationId;
 
-    public List<Integer> getPhotoIds() { return photoIds; }
-    public void setPhotoIds(List<Integer> photoIds) { this.photoIds = photoIds; }
+    @JsonCreator
+    public MovePhotosRequest(@JsonProperty("photoIds") List<?> photoIds,
+                             @JsonProperty("visitId") Object visitId,
+                             @JsonProperty("locationId") Object locationId) {
+        super(photoIds);
+        this.visitId = integerId(visitId);
+        this.locationId = integerId(locationId);
+    }
+
+    public Integer getVisitId() { return visitId; }
 
     public Integer getLocationId() { return locationId; }
-    public void setLocationId(Integer locationId) { this.locationId = locationId; }
 }

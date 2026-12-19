@@ -7,136 +7,88 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import javax.sql.DataSource;
-
 import org.springframework.core.io.Resource;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.cotra.common.ApiException;
 import com.cotra.common.ErrorCode;
+import com.cotra.common.TransactionRunner;
 import com.cotra.photo.dto.MovePhotosRequest;
 import com.cotra.photo.dto.PhotoIdsRequest;
 import com.cotra.photo.dto.PhotoResponse;
 
 @Service
-@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class PhotoService {
 
     private static final int MAX_BATCH_SIZE = 50;
 
-    private final JdbcTemplate jdbcTemplate;
+    private final TransactionRunner transactionRunner;
     private final PhotoDao photoDao;
     private final PhotoStorageService photoStorageService;
 
-    public PhotoService(DataSource dataSource, PhotoDao photoDao,
+    public PhotoService(TransactionRunner transactionRunner, PhotoDao photoDao,
                         PhotoStorageService photoStorageService) {
-        this.jdbcTemplate = new JdbcTemplate(dataSource);
+        this.transactionRunner = transactionRunner;
         this.photoDao = photoDao;
         this.photoStorageService = photoStorageService;
     }
 
     /* ---------------- 上传照片 ---------------- */
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public PhotoResponse upload(Long currentUserId, long tripId,
-                                MultipartFile file, Integer locationId) {
-
-        checkLogin(currentUserId);
-
+    public PhotoResponse upload(long currentUserId, long tripId, MultipartFile file,
+                                Integer visitId, Integer locationId) throws SQLException {
         int id = validateTripId(tripId);
-        validateLocationId(locationId);
+        validateTarget(visitId, locationId);
 
-        // 先落盘，数据库失败时再删掉文件，避免留下无主图片
         String filePath = photoStorageService.save(id, file);
-
         try {
-            return jdbcTemplate.execute((Connection conn) -> {
-
+            return transactionRunner.execute(conn -> {
                 lockTrip(conn, id);
-
                 checkMember(conn, id, currentUserId);
-
-                if (locationId != null) {
-                    checkTripLocation(conn, id, locationId);
-                }
-
-                int photoId = photoDao.insert(
-                        conn,
-                        new Photo(id, locationId, filePath)
-                );
-
-                if (locationId != null) {
-                    photoDao.movePhotos(
-                            conn, id, List.of(photoId), locationId
-                    );
-                }
-
-                return toResponse(photoDao.findById(conn, id, photoId));
+                Integer target = resolveVisit(conn, id, visitId, locationId);
+                int photoId = photoDao.insert(conn, id, target, filePath);
+                return toResponse(getPhoto(conn, id, photoId));
             });
-
-        } catch (RuntimeException e) {
-            photoStorageService.delete(id, filePath);
-            throw e;
+        } catch (SQLException | RuntimeException ex) {
+            // 包括提交失败在内，写入未成功时清除本次上传的文件。
+            try {
+                photoStorageService.delete(id, filePath);
+            } catch (RuntimeException cleanupError) {
+                ex.addSuppressed(cleanupError);
+            }
+            throw ex;
         }
     }
 
     /* ---------------- 查询旅行照片 ---------------- */
 
-    public List<PhotoResponse> listByTrip(Long currentUserId, long tripId,
-                                          Integer locationId,
-                                          Boolean unclassified) {
-
-        checkLogin(currentUserId);
-
+    public List<PhotoResponse> listByTrip(long currentUserId, long tripId, Integer visitId,
+                                          Integer locationId, Boolean unclassified) throws SQLException {
         int id = validateTripId(tripId);
-        validateLocationId(locationId);
-
+        validateTarget(visitId, locationId);
         boolean onlyUnclassified = Boolean.TRUE.equals(unclassified);
-
-        if (onlyUnclassified && locationId != null) {
-            throw new ApiException(
-                    ErrorCode.INVALID_INPUT, "不能同时按地点和未分类筛选"
-            );
+        if (onlyUnclassified && (visitId != null || locationId != null)) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "未分类筛选不能同时指定到访或地点");
         }
 
-        return jdbcTemplate.execute((Connection conn) -> {
-
+        return transactionRunner.execute(conn -> {
             checkMember(conn, id, currentUserId);
-
-            List<Photo> photos;
-
-            if (onlyUnclassified) {
-                photos = photoDao.findUnclassified(conn, id);
-
-            } else if (locationId != null) {
-                checkTripLocation(conn, id, locationId);
-                photos = photoDao.findByLocationId(conn, id, locationId);
-
-            } else {
-                photos = photoDao.findByTripId(conn, id);
+            if (visitId != null || locationId != null) {
+                requireVisits(conn, id, visitId, locationId);
             }
-
-            return toResponseList(photos);
+            return toResponseList(photoDao.listByTrip(conn, id, visitId, locationId, onlyUnclassified));
         });
     }
 
     /* ---------------- 查询单张照片 ---------------- */
 
-    public PhotoResponse getById(Long currentUserId, long tripId,
-                                 int photoId) {
-
-        checkLogin(currentUserId);
-
+    public PhotoResponse getById(long currentUserId, long tripId,
+                                 int photoId) throws SQLException {
         int id = validateTripId(tripId);
         validatePhotoId(photoId);
 
-        return jdbcTemplate.execute((Connection conn) -> {
+        return transactionRunner.execute(conn -> {
 
             checkMember(conn, id, currentUserId);
 
@@ -146,14 +98,11 @@ public class PhotoService {
 
     /* ---------------- 读取照片文件 ---------------- */
 
-    public PhotoFile loadFile(Long currentUserId, long tripId, int photoId) {
-
-        checkLogin(currentUserId);
-
+    public PhotoFile loadFile(long currentUserId, long tripId, int photoId) throws SQLException {
         int id = validateTripId(tripId);
         validatePhotoId(photoId);
 
-        Photo photo = jdbcTemplate.execute((Connection conn) -> {
+        Photo photo = transactionRunner.execute(conn -> {
 
             checkMember(conn, id, currentUserId);
 
@@ -168,12 +117,8 @@ public class PhotoService {
 
     /* ---------------- 移动照片分类 ---------------- */
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public List<PhotoResponse> move(Long currentUserId, long tripId,
-                                    MovePhotosRequest request) {
-
-        checkLogin(currentUserId);
-
+    public List<PhotoResponse> move(long currentUserId, long tripId,
+                                    MovePhotosRequest request) throws SQLException {
         int id = validateTripId(tripId);
 
         if (request == null) {
@@ -181,22 +126,19 @@ public class PhotoService {
         }
 
         List<Integer> photoIds = normalizePhotoIds(request.getPhotoIds());
+        Integer visitId = request.getVisitId();
         Integer locationId = request.getLocationId();
-        validateLocationId(locationId);
+        validateTarget(visitId, locationId);
 
-        return jdbcTemplate.execute((Connection conn) -> {
+        return transactionRunner.execute(conn -> {
 
             lockTrip(conn, id);
 
             checkMember(conn, id, currentUserId);
 
-            if (locationId != null) {
-                checkTripLocation(conn, id, locationId);
-            }
-
+            Integer target = resolveVisit(conn, id, visitId, locationId);
             requirePhotos(conn, id, photoIds);
-
-            photoDao.movePhotos(conn, id, photoIds, locationId);
+            photoDao.movePhotos(conn, id, photoIds, target);
 
             return toResponseList(photoDao.findByIds(conn, id, photoIds));
         });
@@ -204,29 +146,23 @@ public class PhotoService {
 
     /* ---------------- 删除单张照片 ---------------- */
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void delete(Long currentUserId, long tripId, int photoId) {
+    public void delete(long currentUserId, long tripId, int photoId) throws SQLException {
 
-        checkLogin(currentUserId);
         validatePhotoId(photoId);
 
-        PhotoIdsRequest request = new PhotoIdsRequest();
-        request.setPhotoIds(List.of(photoId));
-        deletePhotos(currentUserId, tripId, request);
+        deletePhotos(currentUserId, tripId, new PhotoIdsRequest(List.of(photoId)));
     }
 
     /* ---------------- 批量删除照片 ---------------- */
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void deleteBatch(Long currentUserId, long tripId,
-                            PhotoIdsRequest request) {
+    public void deleteBatch(long currentUserId, long tripId,
+                            PhotoIdsRequest request) throws SQLException {
 
-        checkLogin(currentUserId);
         deletePhotos(currentUserId, tripId, request);
     }
 
-    private void deletePhotos(Long currentUserId, long tripId,
-                              PhotoIdsRequest request) {
+    private void deletePhotos(long currentUserId, long tripId,
+                              PhotoIdsRequest request) throws SQLException {
 
         int id = validateTripId(tripId);
 
@@ -236,7 +172,7 @@ public class PhotoService {
 
         List<Integer> photoIds = normalizePhotoIds(request.getPhotoIds());
 
-        List<String> filePaths = jdbcTemplate.execute((Connection conn) -> {
+        List<String> filePaths = transactionRunner.execute(conn -> {
 
             lockTrip(conn, id);
 
@@ -261,46 +197,13 @@ public class PhotoService {
             return paths;
         });
 
-        // 等事务提交成功后再删文件，避免回滚后图片已经丢失
-        deleteFilesAfterCommit(id, filePaths);
-    }
-
-    private void deleteFilesAfterCommit(int tripId, List<String> filePaths) {
-
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(
-                    new TransactionSynchronization() {
-                        @Override
-                        public void afterCommit() {
-                            deleteStoredFiles(tripId, filePaths);
-                        }
-                    }
-            );
-            return;
-        }
-
-        deleteStoredFiles(tripId, filePaths);
-    }
-
-    private void deleteStoredFiles(int tripId, List<String> filePaths) {
-
-        if (filePaths == null || filePaths.isEmpty()) {
-            return;
-        }
-
+        // TransactionRunner 返回时数据库已提交，此时再删除文件。
         for (String filePath : filePaths) {
-            photoStorageService.delete(tripId, filePath);
+            photoStorageService.delete(id, filePath);
         }
     }
 
     /* ---------------- 内部辅助方法 ---------------- */
-
-    private void checkLogin(Long currentUserId) {
-
-        if (currentUserId == null) {
-            throw new ApiException(ErrorCode.UNAUTHENTICATED);
-        }
-    }
 
     private int validateTripId(long tripId) {
 
@@ -322,7 +225,13 @@ public class PhotoService {
         }
     }
 
-    private void validateLocationId(Integer locationId) {
+    private void validateTarget(Integer visitId, Integer locationId) {
+        if (visitId != null && locationId != null) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "到访编号和地点编号只能指定一个");
+        }
+        if (visitId != null && visitId <= 0) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "到访编号不合法");
+        }
 
         if (locationId != null && locationId <= 0) {
             throw new ApiException(
@@ -385,14 +294,25 @@ public class PhotoService {
         }
     }
 
-    private void checkTripLocation(Connection conn, int tripId,
-                                   int locationId) throws SQLException {
-
-        if (!photoDao.existsTripLocation(conn, tripId, locationId)) {
-            throw new ApiException(
-                    ErrorCode.NOT_FOUND, "该地点尚未加入本次旅行"
-            );
+    private List<Integer> requireVisits(Connection conn, int tripId, Integer visitId, Integer locationId)
+            throws SQLException {
+        List<Integer> ids = photoDao.findVisitIds(conn, tripId, visitId, locationId);
+        if (ids.isEmpty()) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "该旅行中没有对应的到访记录");
         }
+        return ids;
+    }
+
+    private Integer resolveVisit(Connection conn, int tripId, Integer visitId, Integer locationId)
+            throws SQLException {
+        if (visitId == null && locationId == null) {
+            return null;
+        }
+        List<Integer> ids = requireVisits(conn, tripId, visitId, locationId);
+        if (ids.size() > 1) {
+            throw new ApiException(ErrorCode.CONFLICT, "该地点有多次到访，请指定 visitId");
+        }
+        return ids.get(0);
     }
 
     private Photo getPhoto(Connection conn, int tripId, int photoId)
@@ -440,6 +360,7 @@ public class PhotoService {
         return new PhotoResponse(
                 photo.getPhotoId(),
                 photo.getTripId(),
+                photo.getVisitId(),
                 photo.getLocationId(),
                 photo.getUploadedAt(),
                 "/api/trips/" + photo.getTripId()

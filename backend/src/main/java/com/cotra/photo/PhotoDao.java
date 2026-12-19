@@ -5,7 +5,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,13 +20,14 @@ public class PhotoDao {
             SELECT
                 p.photo_id,
                 p.trip_id,
-                pl.location_id,
+                p.visit_id,
+                v.location_id,
                 p.file_path,
                 p.uploaded_at
             FROM photos p
-            LEFT JOIN photo_locations pl
-                ON pl.photo_id = p.photo_id
-               AND pl.trip_id = p.trip_id
+            LEFT JOIN trip_locations v
+                ON v.trip_id = p.trip_id
+               AND v.visit_id = p.visit_id
             """;
 
     public boolean lockTrip(Connection conn, int tripId)
@@ -54,6 +55,7 @@ public class PhotoDao {
                 WHERE tm.trip_id = ?
                   AND tm.user_id = ?
                   AND u.is_deleted = 0
+                FOR SHARE
                 """;
 
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -66,46 +68,38 @@ public class PhotoDao {
         }
     }
 
-    public boolean existsTripLocation(Connection conn, int tripId,
-                                      int locationId)
+    // 旧客户端可能只给地点编号，最多读取两条即可判断能否定位唯一一次到访。
+    public List<Integer> findVisitIds(Connection conn, int tripId, Integer visitId, Integer locationId)
             throws SQLException {
-
-        String sql = """
-                SELECT 1
-                FROM trip_locations
-                WHERE trip_id = ?
-                  AND location_id = ?
-                """;
-
+        String condition = visitId != null ? "visit_id = ?" : "location_id = ?";
+        String sql = "SELECT visit_id FROM trip_locations WHERE trip_id = ? AND "
+                + condition + " LIMIT 2 FOR SHARE";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, tripId);
-            ps.setInt(2, locationId);
-
+            ps.setInt(2, visitId != null ? visitId : locationId);
+            List<Integer> ids = new ArrayList<>();
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
+                while (rs.next()) {
+                    ids.add(rs.getInt("visit_id"));
+                }
             }
+            return ids;
         }
     }
 
-    public int insert(Connection conn, Photo photo) throws SQLException {
-        String sql = """
-                INSERT INTO photos (trip_id, file_path)
-                VALUES (?, ?)
-                """;
-
-        try (PreparedStatement ps = conn.prepareStatement(
-                sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setInt(1, photo.getTripId());
-            ps.setString(2, photo.getFilePath());
+    public int insert(Connection conn, int tripId, Integer visitId, String filePath) throws SQLException {
+        String sql = "INSERT INTO photos (trip_id, visit_id, file_path) VALUES (?, ?, ?)";
+        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, tripId);
+            ps.setObject(2, visitId, Types.INTEGER);
+            ps.setString(3, filePath);
             ps.executeUpdate();
-
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) {
                     return keys.getInt(1);
                 }
             }
         }
-
         throw new SQLException("插入照片成功但未取回自增主键");
     }
 
@@ -126,73 +120,30 @@ public class PhotoDao {
         }
     }
 
-    public List<Photo> findByTripId(Connection conn, int tripId)
-            throws SQLException {
-        String sql = PHOTO_SELECT + """
-                WHERE p.trip_id = ?
-                ORDER BY p.uploaded_at DESC, p.photo_id DESC
-                """;
+    public List<Photo> listByTrip(Connection conn, int tripId, Integer visitId,
+                                  Integer locationId, boolean unclassified) throws SQLException {
+        String sql = PHOTO_SELECT + "WHERE p.trip_id = ?";
+        if (unclassified) {
+            sql += " AND p.visit_id IS NULL";
+        } else if (visitId != null) {
+            sql += " AND p.visit_id = ?";
+        } else if (locationId != null) {
+            sql += " AND v.location_id = ?";
+        }
+        sql += " ORDER BY p.uploaded_at DESC, p.photo_id DESC";
 
         List<Photo> photos = new ArrayList<>();
-
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, tripId);
-
+            if (visitId != null || locationId != null) {
+                ps.setInt(2, visitId != null ? visitId : locationId);
+            }
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     photos.add(mapPhoto(rs));
                 }
             }
         }
-
-        return photos;
-    }
-
-    public List<Photo> findByLocationId(Connection conn, int tripId,
-                                        int locationId)
-            throws SQLException {
-        String sql = PHOTO_SELECT + """
-                WHERE p.trip_id = ?
-                  AND pl.location_id = ?
-                ORDER BY p.uploaded_at DESC, p.photo_id DESC
-                """;
-
-        List<Photo> photos = new ArrayList<>();
-
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, tripId);
-            ps.setInt(2, locationId);
-
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    photos.add(mapPhoto(rs));
-                }
-            }
-        }
-
-        return photos;
-    }
-
-    public List<Photo> findUnclassified(Connection conn, int tripId)
-            throws SQLException {
-        String sql = PHOTO_SELECT + """
-                WHERE p.trip_id = ?
-                  AND pl.photo_id IS NULL
-                ORDER BY p.uploaded_at DESC, p.photo_id DESC
-                """;
-
-        List<Photo> photos = new ArrayList<>();
-
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, tripId);
-
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    photos.add(mapPhoto(rs));
-                }
-            }
-        }
-
         return photos;
     }
 
@@ -230,59 +181,17 @@ public class PhotoDao {
         return photos;
     }
 
-    // locationId 为 null 时，将照片转为未分类
-    public void movePhotos(Connection conn, int tripId,
-                           List<Integer> photoIds, Integer locationId)
+    public void movePhotos(Connection conn, int tripId, List<Integer> photoIds, Integer visitId)
             throws SQLException {
-        if (photoIds.isEmpty()) {
-            return;
-        }
-
-        if (locationId == null) {
-            removePhotoLocations(conn, tripId, photoIds);
-            return;
-        }
-
-        String sql = """
-                INSERT INTO photo_locations (photo_id, trip_id, location_id)
-                VALUES (?, ?, ?)
-                ON DUPLICATE KEY UPDATE location_id = ?
-                """;
-
+        String sql = "UPDATE photos SET visit_id = ? WHERE trip_id = ? AND photo_id IN ("
+                + placeholders(photoIds.size()) + ")";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            for (int photoId : photoIds) {
-                ps.setInt(1, photoId);
-                ps.setInt(2, tripId);
-                ps.setInt(3, locationId);
-                ps.setInt(4, locationId);
-                ps.addBatch();
-            }
-
-            ps.executeBatch();
-        }
-    }
-
-    public int removePhotoLocations(Connection conn, int tripId,
-                                    List<Integer> photoIds)
-            throws SQLException {
-        if (photoIds.isEmpty()) {
-            return 0;
-        }
-
-        String sql = """
-                DELETE FROM photo_locations
-                WHERE trip_id = ?
-                  AND photo_id IN (
-                """ + placeholders(photoIds.size()) + ")";
-
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, tripId);
-
+            ps.setObject(1, visitId, Types.INTEGER);
+            ps.setInt(2, tripId);
             for (int i = 0; i < photoIds.size(); i++) {
-                ps.setInt(i + 2, photoIds.get(i));
+                ps.setInt(i + 3, photoIds.get(i));
             }
-
-            return ps.executeUpdate();
+            ps.executeUpdate();
         }
     }
 
@@ -311,16 +220,13 @@ public class PhotoDao {
     }
 
     private Photo mapPhoto(ResultSet rs) throws SQLException {
-        Timestamp timestamp = rs.getTimestamp("uploaded_at");
-        LocalDateTime uploadedAt =
-                timestamp == null ? null : timestamp.toLocalDateTime();
-
         return new Photo(
                 rs.getInt("photo_id"),
                 rs.getInt("trip_id"),
+                rs.getObject("visit_id", Integer.class),
                 rs.getObject("location_id", Integer.class),
                 rs.getString("file_path"),
-                uploadedAt
+                rs.getObject("uploaded_at", LocalDateTime.class)
         );
     }
 
