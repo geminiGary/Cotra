@@ -36,6 +36,7 @@ let alive = true
 
 const start = computed(() => dateOnly(trip.value?.startTime))
 const end = computed(() => dateOnly(trip.value?.endTime))
+const singleDay = computed(() => !end.value || end.value === start.value)
 const creatorName = computed(() => {
   const creator = members.value.find(member => String(member.userId) === String(trip.value?.creatorId))
   return creator?.nickname?.trim() || creator?.username || ''
@@ -172,9 +173,9 @@ onBeforeUnmount(() => { alive = false; activeRequest?.abort() })
       </div>
       <div class="trip-card__intro"><p class="trip-card__id">#{{ trip.tripId }}</p><h3 class="trip-card__title">{{ trip.title }}</h3></div>
       <div class="trip-card__art" aria-hidden="true"><img class="trip-card__lake" :src="lake" width="768" height="256" alt="" /><img class="trip-card__water" :src="lakeExtension" width="424" height="104" alt="" /></div>
-      <dl class="trip-dates" :class="{ 'trip-dates--single': !end }">
-        <div v-if="start"><dt>开始日期</dt><dd><time :datetime="start">{{ start }}</time></dd></div>
-        <div v-if="end"><dt>结束日期</dt><dd><time :datetime="end">{{ end }}</time></dd></div>
+      <dl class="trip-dates" :class="{ 'trip-dates--single': singleDay }">
+        <div v-if="start"><dt>{{ singleDay ? '旅行日期' : '开始日期' }}</dt><dd><time :datetime="start">{{ start }}</time></dd></div>
+        <div v-if="!singleDay"><dt>结束日期</dt><dd><time :datetime="end">{{ end }}</time></dd></div>
       </dl>
       <section v-if="trip.description?.trim()" class="trip-description" aria-labelledby="trip-description-title"><h4 id="trip-description-title">旅行说明</h4><p>{{ trip.description }}</p></section>
       <dl class="trip-meta">

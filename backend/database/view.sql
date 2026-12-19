@@ -12,7 +12,10 @@ SELECT
     t.end_time,
     t.description,
     t.created_at,
-    (SELECT COUNT(*) FROM trip_members m WHERE m.trip_id = t.trip_id) AS member_count
+    (SELECT COUNT(*)
+     FROM trip_members m
+     JOIN users member_user ON member_user.id = m.user_id
+     WHERE m.trip_id = t.trip_id AND member_user.is_deleted = 0) AS member_count
 FROM trip_members tm
 JOIN trips t ON t.trip_id = tm.trip_id
 JOIN users u ON u.id = t.creator_id;
