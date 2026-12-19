@@ -1,7 +1,9 @@
-DROP TABLE IF EXISTS travel_notes;
-DROP TABLE IF EXISTS photos;
 DROP TABLE IF EXISTS expense_shares;
 DROP TABLE IF EXISTS expenses;
+DROP TABLE IF EXISTS expense_settlement_balances;
+DROP TABLE IF EXISTS expense_settlements;
+DROP TABLE IF EXISTS travel_notes;
+DROP TABLE IF EXISTS photos;
 DROP TABLE IF EXISTS trip_locations;
 DROP TABLE IF EXISTS trip_members;
 DROP TABLE IF EXISTS trips;
@@ -46,7 +48,9 @@ CREATE TABLE trips (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_trip_creator FOREIGN KEY (creator_id)
         REFERENCES users (id) ON DELETE RESTRICT,
-    CONSTRAINT ck_trip_time CHECK (end_time IS NULL OR end_time >= start_time)
+    CONSTRAINT ck_trip_time CHECK (
+        end_time IS NULL OR end_time >= start_time
+    )
 );
 
 CREATE TABLE trip_members (
@@ -72,34 +76,6 @@ CREATE TABLE trip_locations (
         REFERENCES locations (location_id) ON DELETE CASCADE
 );
 
-CREATE TABLE expenses (
-    expense_id INT PRIMARY KEY AUTO_INCREMENT,
-    trip_id INT NOT NULL,
-    payer_id BIGINT NOT NULL,
-    amount DECIMAL(10, 2) NOT NULL,
-    reason VARCHAR(100) NOT NULL,
-    expense_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    location VARCHAR(100) DEFAULT NULL,
-    CONSTRAINT fk_expense_trip FOREIGN KEY (trip_id)
-        REFERENCES trips (trip_id) ON DELETE CASCADE,
-    CONSTRAINT fk_expense_payer FOREIGN KEY (payer_id)
-        REFERENCES users (id) ON DELETE RESTRICT,
-    CONSTRAINT ck_expense_amount CHECK (amount > 0)
-);
-
-CREATE TABLE expense_shares (
-    expense_id INT NOT NULL,
-    user_id BIGINT NOT NULL,
-    share_amount DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
-    is_settled TINYINT(1) NOT NULL DEFAULT 0,
-    PRIMARY KEY (expense_id, user_id),
-    CONSTRAINT fk_es_expense FOREIGN KEY (expense_id)
-        REFERENCES expenses (expense_id) ON DELETE CASCADE,
-    CONSTRAINT fk_es_user FOREIGN KEY (user_id)
-        REFERENCES users (id) ON DELETE RESTRICT,
-    CONSTRAINT ck_share_amount CHECK (share_amount >= 0)
-);
-
 CREATE TABLE photos (
     photo_id INT PRIMARY KEY AUTO_INCREMENT,
     trip_id INT NOT NULL,
@@ -118,13 +94,109 @@ CREATE TABLE travel_notes (
     title VARCHAR(150) NOT NULL,
     content MEDIUMTEXT NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_note_trip FOREIGN KEY (trip_id)
         REFERENCES trips (trip_id) ON DELETE CASCADE
 );
 
-CREATE INDEX idx_expense_trip_time ON expenses (trip_id, expense_time);
-CREATE INDEX idx_share_user_settled ON expense_shares (user_id, is_settled);
-CREATE INDEX idx_photo_trip_order ON photos (trip_id, display_order);
-CREATE INDEX idx_trip_members_user ON trip_members (user_id, trip_id);
-CREATE INDEX idx_trips_create ON trips (creator_id, start_time);
+CREATE INDEX idx_photo_trip_order
+    ON photos (trip_id, display_order);
+
+CREATE TABLE expense_settlements (
+    settlement_id INT PRIMARY KEY AUTO_INCREMENT,
+    trip_id INT NOT NULL,
+    operator_id BIGINT NOT NULL,
+    total_amount DECIMAL(20, 2) NOT NULL,
+    expense_count INT NOT NULL,
+    settled_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+
+    CONSTRAINT uk_settlement_trip_id
+        UNIQUE (trip_id, settlement_id),
+
+    CONSTRAINT fk_settlement_trip FOREIGN KEY (trip_id)
+        REFERENCES trips (trip_id) ON DELETE CASCADE,
+
+    CONSTRAINT fk_settlement_operator FOREIGN KEY (operator_id)
+        REFERENCES users (id) ON DELETE RESTRICT,
+
+    CONSTRAINT ck_settlement_amount CHECK (total_amount > 0),
+
+    CONSTRAINT ck_settlement_count CHECK (expense_count > 0)
+) ENGINE = InnoDB;
+
+CREATE TABLE expense_settlement_balances (
+    settlement_id INT NOT NULL,
+    user_id BIGINT NOT NULL,
+    paid_amount DECIMAL(20, 2) NOT NULL,
+    share_amount DECIMAL(20, 2) NOT NULL,
+
+    PRIMARY KEY (settlement_id, user_id),
+
+    CONSTRAINT fk_balance_settlement FOREIGN KEY (settlement_id)
+        REFERENCES expense_settlements (settlement_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_balance_user FOREIGN KEY (user_id)
+        REFERENCES users (id) ON DELETE RESTRICT,
+
+    CONSTRAINT ck_balance_paid CHECK (paid_amount >= 0),
+
+    CONSTRAINT ck_balance_share CHECK (share_amount >= 0)
+) ENGINE = InnoDB;
+
+CREATE TABLE expenses (
+    expense_id INT PRIMARY KEY AUTO_INCREMENT,
+    trip_id INT NOT NULL,
+    recorder_id BIGINT NOT NULL,
+    payer_id BIGINT NOT NULL,
+    amount DECIMAL(10, 2) NOT NULL,
+    reason VARCHAR(100) NOT NULL,
+    expense_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    location VARCHAR(100) DEFAULT NULL,
+    settlement_id INT DEFAULT NULL,
+
+    CONSTRAINT fk_expense_trip FOREIGN KEY (trip_id)
+        REFERENCES trips (trip_id) ON DELETE CASCADE,
+
+    CONSTRAINT fk_expense_recorder FOREIGN KEY (recorder_id)
+        REFERENCES users (id) ON DELETE RESTRICT,
+
+    CONSTRAINT fk_expense_payer FOREIGN KEY (payer_id)
+        REFERENCES users (id) ON DELETE RESTRICT,
+
+    CONSTRAINT fk_expense_settlement
+        FOREIGN KEY (trip_id, settlement_id)
+        REFERENCES expense_settlements (trip_id, settlement_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT ck_expense_amount CHECK (amount > 0)
+) ENGINE = InnoDB;
+
+CREATE TABLE expense_shares (
+    expense_id INT NOT NULL,
+    user_id BIGINT NOT NULL,
+    share_amount DECIMAL(10, 2) NOT NULL,
+
+    PRIMARY KEY (expense_id, user_id),
+
+    CONSTRAINT fk_es_expense FOREIGN KEY (expense_id)
+        REFERENCES expenses (expense_id) ON DELETE CASCADE,
+
+    CONSTRAINT fk_es_user FOREIGN KEY (user_id)
+        REFERENCES users (id) ON DELETE RESTRICT,
+
+    CONSTRAINT ck_share_amount CHECK (share_amount > 0)
+) ENGINE = InnoDB;
+
+CREATE INDEX idx_expense_trip_time
+    ON expenses (trip_id, expense_time, expense_id);
+
+CREATE INDEX idx_expense_trip_settlement
+    ON expenses (trip_id, settlement_id, expense_id);
+
+CREATE INDEX idx_expense_share_user
+    ON expense_shares (user_id);
+
+CREATE INDEX idx_settlement_trip_time
+    ON expense_settlements (trip_id, settled_at, settlement_id);
