@@ -55,7 +55,7 @@ public class TripVisitDao {
         }
     }
 
-    // 在新增到访的事务中使用同一连接读取刚写入的记录。
+    // 在新增或修改到访的事务中使用同一连接回读。
     public TripVisitResponse findById(Connection conn, long tripId, int visitId) throws SQLException {
         String sql = SELECT_VISIT + "WHERE tl.trip_id = ? AND tl.visit_id = ?";
         try (PreparedStatement statement = conn.prepareStatement(sql)) {
@@ -63,7 +63,7 @@ public class TripVisitDao {
             statement.setInt(2, visitId);
             try (ResultSet rs = statement.executeQuery()) {
                 if (!rs.next()) {
-                    throw new SQLException("未查到刚新增的到访记录");
+                    throw new SQLException("未查到刚写入的到访记录");
                 }
                 return mapVisit(rs);
             }
@@ -99,6 +99,44 @@ public class TripVisitDao {
         }
     }
 
+    public boolean lockTrip(Connection conn, long tripId) throws SQLException {
+        String sql = "SELECT 1 FROM trips WHERE trip_id = ? FOR UPDATE";
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setLong(1, tripId);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    public boolean isActiveMember(Connection conn, long tripId, long currentUserId) throws SQLException {
+        String sql = """
+                SELECT 1
+                FROM trip_members tm
+                JOIN users u ON u.id = tm.user_id
+                WHERE tm.trip_id = ? AND tm.user_id = ? AND u.is_deleted = 0
+                FOR SHARE
+                """;
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setLong(1, tripId);
+            statement.setLong(2, currentUserId);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    public boolean lockVisit(Connection conn, long tripId, int visitId) throws SQLException {
+        String sql = "SELECT 1 FROM trip_locations WHERE trip_id = ? AND visit_id = ? FOR UPDATE";
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setLong(1, tripId);
+            statement.setInt(2, visitId);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     public int insert(Connection conn, long tripId, int locationId,
             LocalDateTime visitedAt, long currentUserId) throws SQLException {
         // 写入时再次检查成员身份，已退出或被移除的成员不会插入记录。
@@ -123,6 +161,32 @@ public class TripVisitDao {
                 }
                 return keys.getInt(1);
             }
+        }
+    }
+
+    public void update(Connection conn, long tripId, int visitId, int locationId,
+            LocalDateTime visitedAt) throws SQLException {
+        String sql = """
+                UPDATE trip_locations
+                SET location_id = ?, visited_at = ?
+                WHERE trip_id = ? AND visit_id = ?
+                """;
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setInt(1, locationId);
+            statement.setObject(2, visitedAt);
+            statement.setLong(3, tripId);
+            statement.setInt(4, visitId);
+            // lockVisit 已确认记录存在，原样保存也算成功。
+            statement.executeUpdate();
+        }
+    }
+
+    public int delete(Connection conn, long tripId, int visitId) throws SQLException {
+        String sql = "DELETE FROM trip_locations WHERE trip_id = ? AND visit_id = ?";
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setLong(1, tripId);
+            statement.setInt(2, visitId);
+            return statement.executeUpdate();
         }
     }
 }
