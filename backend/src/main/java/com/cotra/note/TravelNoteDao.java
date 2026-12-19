@@ -9,6 +9,7 @@ import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalLong;
 
 import org.springframework.stereotype.Repository;
 
@@ -89,6 +90,46 @@ public class TravelNoteDao {
                 }
                 return keys.getInt(1);
             }
+        }
+    }
+
+    public OptionalLong lockAuthorId(Connection conn, long tripId, int noteId) throws SQLException {
+        String sql = "SELECT author_id FROM travel_notes WHERE trip_id = ? AND note_id = ? FOR UPDATE";
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setLong(1, tripId);
+            statement.setInt(2, noteId);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next() ? OptionalLong.of(rs.getLong("author_id")) : OptionalLong.empty();
+            }
+        }
+    }
+
+    public void update(Connection conn, long tripId, int noteId, long authorId,
+            Integer visitId, String title, String content) throws SQLException {
+        String sql = """
+                UPDATE travel_notes
+                SET visit_id = ?, title = ?, content = ?
+                WHERE trip_id = ? AND note_id = ? AND author_id = ?
+                """;
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setObject(1, visitId, Types.INTEGER);
+            statement.setString(2, title);
+            statement.setString(3, content);
+            statement.setLong(4, tripId);
+            statement.setInt(5, noteId);
+            statement.setLong(6, authorId);
+            // 已锁定并核对作者，原样保存时即使没有字段变化也应成功。
+            statement.executeUpdate();
+        }
+    }
+
+    public int delete(Connection conn, long tripId, int noteId, long authorId) throws SQLException {
+        String sql = "DELETE FROM travel_notes WHERE trip_id = ? AND note_id = ? AND author_id = ?";
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setLong(1, tripId);
+            statement.setInt(2, noteId);
+            statement.setLong(3, authorId);
+            return statement.executeUpdate();
         }
     }
 

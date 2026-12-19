@@ -1,6 +1,7 @@
 package com.cotra.note;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 
@@ -57,8 +58,76 @@ public class TravelNoteService {
     public TravelNoteResponse create(long tripId, long currentUserId, TravelNoteRequest body)
             throws SQLException {
         tripService.requireMember(tripId, currentUserId);
-        Integer visitId = body.visitId();
-        validateVisitId(visitId);
+        TravelNoteRequest request = validateRequest(body);
+        return transactionRunner.execute(conn -> {
+            lockTripForMember(conn, tripId, currentUserId);
+            lockTargetVisit(conn, tripId, request.visitId());
+            int noteId = travelNoteDao.insert(conn, tripId, request.visitId(), currentUserId,
+                    request.title(), request.content());
+            return travelNoteDao.findById(conn, tripId, noteId);
+        });
+    }
+
+    public TravelNoteResponse update(long tripId, int noteId, long currentUserId, TravelNoteRequest body)
+            throws SQLException {
+        tripService.requireMember(tripId, currentUserId);
+        validateNoteId(noteId);
+        TravelNoteRequest request = validateRequest(body);
+        return transactionRunner.execute(conn -> {
+            lockTripForMember(conn, tripId, currentUserId);
+            requireAuthor(conn, tripId, noteId, currentUserId);
+            // PUT 完整替换游记内容和归属，省略 visitId 或传 null 都表示移回整趟旅行。
+            lockTargetVisit(conn, tripId, request.visitId());
+            travelNoteDao.update(conn, tripId, noteId, currentUserId,
+                    request.visitId(), request.title(), request.content());
+            return travelNoteDao.findById(conn, tripId, noteId);
+        });
+    }
+
+    public void delete(long tripId, int noteId, long currentUserId) throws SQLException {
+        tripService.requireMember(tripId, currentUserId);
+        validateNoteId(noteId);
+        transactionRunner.executeWithoutResult(conn -> {
+            lockTripForMember(conn, tripId, currentUserId);
+            requireAuthor(conn, tripId, noteId, currentUserId);
+            if (travelNoteDao.delete(conn, tripId, noteId, currentUserId) == 0) {
+                throw new ApiException(ErrorCode.NOT_FOUND, "游记不存在");
+            }
+        });
+    }
+
+    private void lockTripForMember(Connection conn, long tripId, long currentUserId) throws SQLException {
+        // 与到访和照片写入保持相同的加锁顺序，先锁定旅行，再复核成员身份。
+        if (!tripVisitDao.lockTrip(conn, tripId)) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "旅行不存在");
+        }
+        if (!tripVisitDao.isActiveMember(conn, tripId, currentUserId)) {
+            throw new ApiException(ErrorCode.FORBIDDEN, "仅旅行成员可以操作游记");
+        }
+    }
+
+    private void requireAuthor(Connection conn, long tripId, int noteId, long currentUserId) throws SQLException {
+        long authorId = travelNoteDao.lockAuthorId(conn, tripId, noteId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "游记不存在"));
+        if (authorId != currentUserId) {
+            throw new ApiException(ErrorCode.FORBIDDEN, "只能操作自己撰写的游记");
+        }
+    }
+
+    private void lockTargetVisit(Connection conn, long tripId, Integer visitId) throws SQLException {
+        if (visitId != null && !tripVisitDao.lockVisit(conn, tripId, visitId)) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "到访记录不存在");
+        }
+    }
+
+    private void validateNoteId(int noteId) {
+        if (noteId <= 0) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "游记编号必须为正数");
+        }
+    }
+
+    private TravelNoteRequest validateRequest(TravelNoteRequest body) {
+        validateVisitId(body.visitId());
         String title = body.title() == null ? "" : body.title().strip();
         if (title.isEmpty() || title.codePointCount(0, title.length()) > 150) {
             throw new ApiException(ErrorCode.INVALID_INPUT, "游记标题需为 1-150 个字符");
@@ -71,20 +140,7 @@ public class TravelNoteService {
             throw new ApiException(ErrorCode.INVALID_INPUT, "游记正文超过数据库长度限制");
         }
 
-        return transactionRunner.execute(conn -> {
-            // 与到访修改、删除使用相同的加锁顺序，写入前再次确认成员身份和到访归属。
-            if (!tripVisitDao.lockTrip(conn, tripId)) {
-                throw new ApiException(ErrorCode.NOT_FOUND, "旅行不存在");
-            }
-            if (!tripVisitDao.isActiveMember(conn, tripId, currentUserId)) {
-                throw new ApiException(ErrorCode.FORBIDDEN, "仅旅行成员可以添加游记");
-            }
-            if (visitId != null && !tripVisitDao.lockVisit(conn, tripId, visitId)) {
-                throw new ApiException(ErrorCode.NOT_FOUND, "到访记录不存在");
-            }
-            int noteId = travelNoteDao.insert(conn, tripId, visitId, currentUserId, title, content);
-            return travelNoteDao.findById(conn, tripId, noteId);
-        });
+        return new TravelNoteRequest(body.visitId(), title, content);
     }
 
     private void validateVisitId(Integer visitId) {
