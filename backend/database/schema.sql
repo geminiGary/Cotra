@@ -3,6 +3,7 @@ DROP TABLE IF EXISTS expenses;
 DROP TABLE IF EXISTS expense_settlement_balances;
 DROP TABLE IF EXISTS expense_settlements;
 DROP TABLE IF EXISTS travel_notes;
+DROP TABLE IF EXISTS photo_locations;
 DROP TABLE IF EXISTS photos;
 DROP TABLE IF EXISTS trip_locations;
 DROP TABLE IF EXISTS trip_members;
@@ -80,12 +81,32 @@ CREATE TABLE photos (
     photo_id INT PRIMARY KEY AUTO_INCREMENT,
     trip_id INT NOT NULL,
     file_path VARCHAR(255) NOT NULL,
-    caption VARCHAR(255) DEFAULT NULL,
-    shot_time DATETIME DEFAULT NULL,
-    display_order INT NOT NULL DEFAULT 0,
-    uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    uploaded_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+
+    CONSTRAINT uk_photo_trip_id
+        UNIQUE (trip_id, photo_id),
+
+    CONSTRAINT uk_photo_file_path
+        UNIQUE (file_path),
+
     CONSTRAINT fk_photo_trip FOREIGN KEY (trip_id)
         REFERENCES trips (trip_id) ON DELETE CASCADE
+);
+
+CREATE TABLE photo_locations (
+    photo_id INT NOT NULL,
+    trip_id INT NOT NULL,
+    location_id INT NOT NULL,
+
+    PRIMARY KEY (photo_id),
+
+    CONSTRAINT fk_pl_photo FOREIGN KEY (trip_id, photo_id)
+        REFERENCES photos (trip_id, photo_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_pl_trip_location FOREIGN KEY (trip_id, location_id)
+        REFERENCES trip_locations (trip_id, location_id)
+        ON DELETE CASCADE
 );
 
 CREATE TABLE travel_notes (
@@ -100,8 +121,8 @@ CREATE TABLE travel_notes (
         REFERENCES trips (trip_id) ON DELETE CASCADE
 );
 
-CREATE INDEX idx_photo_trip_order
-    ON photos (trip_id, display_order);
+CREATE INDEX idx_photo_trip_time
+    ON photos (trip_id, uploaded_at, photo_id);
 
 CREATE TABLE expense_settlements (
     settlement_id INT PRIMARY KEY AUTO_INCREMENT,
@@ -123,7 +144,7 @@ CREATE TABLE expense_settlements (
     CONSTRAINT ck_settlement_amount CHECK (total_amount > 0),
 
     CONSTRAINT ck_settlement_count CHECK (expense_count > 0)
-) ENGINE = InnoDB;
+);
 
 CREATE TABLE expense_settlement_balances (
     settlement_id INT NOT NULL,
@@ -143,7 +164,7 @@ CREATE TABLE expense_settlement_balances (
     CONSTRAINT ck_balance_paid CHECK (paid_amount >= 0),
 
     CONSTRAINT ck_balance_share CHECK (share_amount >= 0)
-) ENGINE = InnoDB;
+);
 
 CREATE TABLE expenses (
     expense_id INT PRIMARY KEY AUTO_INCREMENT,
@@ -171,7 +192,7 @@ CREATE TABLE expenses (
         ON DELETE CASCADE,
 
     CONSTRAINT ck_expense_amount CHECK (amount > 0)
-) ENGINE = InnoDB;
+);
 
 CREATE TABLE expense_shares (
     expense_id INT NOT NULL,
@@ -187,7 +208,7 @@ CREATE TABLE expense_shares (
         REFERENCES users (id) ON DELETE RESTRICT,
 
     CONSTRAINT ck_share_amount CHECK (share_amount > 0)
-) ENGINE = InnoDB;
+);
 
 CREATE INDEX idx_expense_trip_time
     ON expenses (trip_id, expense_time, expense_id);
