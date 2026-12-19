@@ -15,6 +15,7 @@ import javax.sql.DataSource;
 import org.springframework.stereotype.Repository;
 
 import com.cotra.trip.dto.TripVisitResponse;
+import com.cotra.trip.dto.VisitTimelineResponse;
 
 @Repository
 public class TripVisitDao {
@@ -53,6 +54,70 @@ public class TripVisitDao {
             }
             return visits;
         }
+    }
+
+    public List<VisitTimelineResponse> listTimeline(long currentUserId, LocalDate startDate,
+            LocalDate endDate, Integer regionId) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT tl.visit_id, t.trip_id, t.title AS trip_title,
+                       l.location_id, l.name AS location_name,
+                       r.region_id, r.name AS region_name,
+                       p.region_id AS parent_region_id, p.name AS parent_region_name,
+                       tl.visited_at
+                FROM trip_members tm
+                JOIN trips t ON t.trip_id = tm.trip_id
+                JOIN trip_locations tl ON tl.trip_id = t.trip_id
+                JOIN locations l ON l.location_id = tl.location_id
+                JOIN regions r ON r.region_id = l.region_id
+                LEFT JOIN regions p ON p.region_id = r.parent_id
+                WHERE tm.user_id = ?
+                """);
+        List<Object> params = new ArrayList<>();
+        params.add(currentUserId);
+        if (startDate != null) {
+            sql.append(" AND tl.visited_at >= ?");
+            params.add(startDate.atStartOfDay());
+        }
+        // 截止日包含全天。MySQL 的最大日期没有可绑定的次日零点。
+        if (endDate != null && endDate.isBefore(LocalDate.of(9999, 12, 31))) {
+            sql.append(" AND tl.visited_at < ?");
+            params.add(endDate.plusDays(1).atStartOfDay());
+        }
+        if (regionId != null) {
+            // 省市两级数据中，选省同时包含登记在省本级和下属城市的地点。
+            sql.append(" AND (r.region_id = ? OR r.parent_id = ?)");
+            params.add(regionId);
+            params.add(regionId);
+        }
+        sql.append(" ORDER BY tl.visited_at DESC, tl.visit_id DESC");
+
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement statement = conn.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) {
+                statement.setObject(i + 1, params.get(i));
+            }
+            List<VisitTimelineResponse> timeline = new ArrayList<>();
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    timeline.add(mapTimelineVisit(rs));
+                }
+            }
+            return timeline;
+        }
+    }
+
+    private VisitTimelineResponse mapTimelineVisit(ResultSet rs) throws SQLException {
+        return new VisitTimelineResponse(
+                rs.getInt("visit_id"),
+                rs.getLong("trip_id"),
+                rs.getString("trip_title"),
+                rs.getInt("location_id"),
+                rs.getString("location_name"),
+                rs.getInt("region_id"),
+                rs.getString("region_name"),
+                rs.getObject("parent_region_id", Integer.class),
+                rs.getString("parent_region_name"),
+                rs.getObject("visited_at", LocalDateTime.class));
     }
 
     // 在新增或修改到访的事务中使用同一连接回读。
