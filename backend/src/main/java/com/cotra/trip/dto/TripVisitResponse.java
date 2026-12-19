@@ -6,7 +6,10 @@ public record TripVisitResponse(
         int visitId,
         long tripId,
         int locationId,
-        int regionId,
         String locationName,
+        int regionId,
+        String regionName,
+        Integer parentRegionId,
+        String parentRegionName,
         LocalDateTime visitedAt) {
 }

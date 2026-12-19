@@ -2,6 +2,7 @@ package com.cotra.trip;
 
 import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 
@@ -25,6 +26,11 @@ public class TripVisitService {
         this.locationDao = locationDao;
         this.tripVisitDao = tripVisitDao;
         this.transactionRunner = transactionRunner;
+    }
+
+    public List<TripVisitResponse> listVisits(long tripId, long currentUserId) throws SQLException {
+        tripService.requireMember(tripId, currentUserId);
+        return tripVisitDao.listByTripId(tripId, currentUserId);
     }
 
     public TripVisitResponse create(long tripId, long currentUserId, TripVisitRequest body) throws SQLException {
@@ -65,7 +71,7 @@ public class TripVisitService {
             if (visitId == 0) {
                 throw new ApiException(ErrorCode.FORBIDDEN, "仅旅行成员可以添加到访记录");
             }
-            return new TripVisitResponse(visitId, tripId, location.locationId(), regionId, location.name(), visitedAt);
+            return tripVisitDao.findById(conn, tripId, visitId);
         });
     }
 }

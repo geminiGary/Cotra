@@ -1,9 +1,11 @@
 package com.cotra.trip;
 
 import java.sql.SQLException;
+import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,6 +23,13 @@ public class TripVisitController {
 
     public TripVisitController(TripVisitService tripVisitService) {
         this.tripVisitService = tripVisitService;
+    }
+
+    @GetMapping
+    public ResponseEntity<List<TripVisitResponse>> list(
+            @LoginUser long currentUserId,
+            @PathVariable("tripId") long tripId) throws SQLException {
+        return ResponseEntity.ok(tripVisitService.listVisits(tripId, currentUserId));
     }
 
     @PostMapping
