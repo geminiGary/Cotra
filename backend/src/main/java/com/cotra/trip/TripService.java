@@ -1,8 +1,10 @@
 package com.cotra.trip;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.stereotype.Service;
 
@@ -49,15 +51,23 @@ public class TripService {
         return trip;
     }
 
-    public List<TripSummaryResponse> listMyTrips(long currentUserId, String role) throws SQLException {
+    public List<TripSummaryResponse> listMyTrips(
+            long currentUserId, String role, String keyword,
+            LocalDate startDate, LocalDate endDate) throws SQLException {
         if (currentUserId <= 0) {
             throw new ApiException(ErrorCode.UNAUTHENTICATED);
         }
-        String normalizedRole = (role == null || role.isBlank()) ? "all" : role.strip().toLowerCase();
+        String normalizedRole = (role == null || role.isBlank()) ? "all" : role.strip().toLowerCase(Locale.ROOT);
         if (!"all".equals(normalizedRole) && !"owner".equals(normalizedRole) && !"member".equals(normalizedRole)) {
             throw new ApiException(ErrorCode.INVALID_INPUT, "角色筛选仅支持 all、owner 或 member");
         }
-        return tripMemberDao.listTripsByUser(currentUserId, normalizedRole);
+        validateDateRange(startDate);
+        validateDateRange(endDate);
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "查询开始日期不能晚于结束日期");
+        }
+        String cleanKeyword = (keyword == null || keyword.isBlank()) ? null : keyword.strip();
+        return tripMemberDao.listTripsByUser(currentUserId, normalizedRole, cleanKeyword, startDate, endDate);
     }
 
     public Trip getById(long tripId, long currentUserId) throws SQLException {
@@ -106,12 +116,26 @@ public class TripService {
         }
     }
 
+    private void validateDateRange(LocalDate date) {
+        if (date != null && (date.getYear() < 1000 || date.getYear() > 9999)) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "日期年份须在 1000 至 9999 之间");
+        }
+    }
+
     private void validateTrip(String title, LocalDateTime startTime, LocalDateTime endTime, String description) {
         if (title == null || title.isBlank() || title.strip().length() > 100) {
             throw new ApiException(ErrorCode.INVALID_INPUT, "旅行标题需为 1-100 个字符");
         }
-        if (startTime == null || (endTime != null && endTime.isBefore(startTime))) {
-            throw new ApiException(ErrorCode.INVALID_INPUT, "开始时间必填且结束时间不能早于开始时间");
+        if (startTime == null) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "开始时间不能为空");
+        }
+        if (endTime == null) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "结束时间不能为空");
+        }
+        validateDateRange(startTime.toLocalDate());
+        validateDateRange(endTime.toLocalDate());
+        if (endTime.isBefore(startTime)) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "结束时间不能早于开始时间");
         }
         if (description != null && description.strip().length() > 500) {
             throw new ApiException(ErrorCode.INVALID_INPUT, "旅行说明不能超过 500 个字符");

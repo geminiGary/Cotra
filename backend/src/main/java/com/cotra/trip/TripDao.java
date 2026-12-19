@@ -5,7 +5,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -73,11 +72,7 @@ public class TripDao {
                 statement.setString(2, title);
                 statement.setObject(3, startTime);
 
-                if (endTime == null) {
-                    statement.setNull(4, Types.TIMESTAMP);
-                } else {
-                    statement.setObject(4, endTime);
-                }
+                statement.setObject(4, endTime);
                 statement.setString(5, description);
 
                 if (statement.executeUpdate() != 1) {
@@ -117,11 +112,7 @@ public class TripDao {
             statement.setString(1, title);
             statement.setObject(2, startTime);
 
-            if (endTime == null) {
-                statement.setNull(3, Types.TIMESTAMP);
-            } else {
-                statement.setObject(3, endTime);
-            }
+            statement.setObject(3, endTime);
 
             statement.setString(4, description);
             statement.setLong(5, tripId);

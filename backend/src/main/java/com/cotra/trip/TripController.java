@@ -1,8 +1,10 @@
 package com.cotra.trip;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -41,8 +43,13 @@ public class TripController {
     @GetMapping
     public ResponseEntity<List<TripSummaryResponse>> listMyTrips(
             @RequestParam(name = "role", required = false) String role,
+            @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "startDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(name = "endDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @LoginUser long currentUserId) throws SQLException {
-        return ResponseEntity.ok(tripService.listMyTrips(currentUserId, role));
+        return ResponseEntity.ok(tripService.listMyTrips(currentUserId, role, keyword, startDate, endDate));
     }
 
     @PostMapping

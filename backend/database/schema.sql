@@ -42,14 +42,14 @@ CREATE TABLE trips (
     trip_id INT PRIMARY KEY AUTO_INCREMENT,
     title VARCHAR(100) NOT NULL,
     start_time DATETIME NOT NULL,
-    end_time DATETIME DEFAULT NULL,
+    end_time DATETIME NOT NULL,
     description VARCHAR(500) DEFAULT NULL,
     creator_id BIGINT NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_trip_creator FOREIGN KEY (creator_id)
         REFERENCES users (id) ON DELETE RESTRICT,
     CONSTRAINT ck_trip_time CHECK (
-        end_time IS NULL OR end_time >= start_time
+        end_time >= start_time
     )
 );
 

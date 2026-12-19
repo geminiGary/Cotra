@@ -10,4 +10,4 @@ BEGIN
     INSERT INTO trip_members (trip_id, user_id, role)
     VALUES (NEW.trip_id, NEW.creator_id, 'owner');
 END // 
-DELIMITER;
+DELIMITER ;

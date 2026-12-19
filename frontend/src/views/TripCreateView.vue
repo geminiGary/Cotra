@@ -40,6 +40,12 @@ function dateOnly(value) { return typeof value === 'string' ? value.slice(0, 10)
 // Keep calendar dates local; the current API accepts LocalDateTime values.
 function apiDate(value) { return value ? `${value}T00:00:00` : null }
 
+function onStartChange(value) {
+  errors.startTime = ''
+  errors.endTime = ''
+  if (!props.editing && value && !form.endTime) form.endTime = value
+}
+
 // A session-expiry draft belongs only to its author and this trip.
 function restoreDraft() {
   try {
@@ -48,6 +54,7 @@ function restoreDraft() {
       for (const key of Object.keys(form)) {
         if (typeof draft[key] === 'string') form[key] = ['startTime', 'endTime'].includes(key) ? dateOnly(draft[key]) : draft[key]
       }
+      if (!form.endTime) form.endTime = form.startTime
     }
   } catch { /* Storage may be unavailable; the current form remains usable. */ }
 }
@@ -83,7 +90,8 @@ function validate() {
   if (!form.title.trim()) errors.title = '请输入旅行标题'
   else if (form.title.trim().length > 100) errors.title = '标题最多 100 字'
   if (!form.startTime) errors.startTime = '请选择开始日期'
-  if (form.endTime && form.startTime && form.endTime < form.startTime) errors.endTime = '结束日期不能早于开始日期'
+  if (!form.endTime) errors.endTime = '请选择结束日期'
+  else if (form.startTime && form.endTime < form.startTime) errors.endTime = '结束日期不能早于开始日期'
   if (form.description.trim().length > 500) errors.description = '说明最多 500 字'
   const first = Object.keys(errors).find(key => errors[key])
   if (first) ({ title: titleInput, startTime: startInput, endTime: endInput, description: descriptionInput })[first].value?.focus()
@@ -158,12 +166,12 @@ onBeforeRouteLeave(() => !saving.value || submitted.value)
           <div class="trip-create__dates">
             <div class="trip-field" :class="{ 'is-invalid': errors.startTime }">
               <label for="create-trip-start">开始日期 <span aria-hidden="true">*</span></label>
-              <el-date-picker id="create-trip-start" ref="startInput" v-model="form.startTime" type="date" format="YYYY-MM-DD" value-format="YYYY-MM-DD" :placeholder="''" :disabled="saving || submitted" :aria-invalid="Boolean(errors.startTime)" :aria-describedby="errors.startTime ? 'create-start-error' : undefined" aria-required="true" popper-class="travel-calendar" @change="errors.startTime = ''; errors.endTime = ''" />
+              <el-date-picker id="create-trip-start" ref="startInput" v-model="form.startTime" type="date" format="YYYY-MM-DD" value-format="YYYY-MM-DD" :placeholder="''" :disabled="saving || submitted" :aria-invalid="Boolean(errors.startTime)" :aria-describedby="errors.startTime ? 'create-start-error' : undefined" aria-required="true" popper-class="travel-calendar" @change="onStartChange" />
               <p v-if="errors.startTime" id="create-start-error" class="trip-field__error" role="alert">{{ errors.startTime }}</p>
             </div>
             <div class="trip-field" :class="{ 'is-invalid': errors.endTime }">
-              <label for="create-trip-end">结束日期<span class="trip-field__optional">（选填）</span></label>
-              <el-date-picker id="create-trip-end" ref="endInput" v-model="form.endTime" type="date" format="YYYY-MM-DD" value-format="YYYY-MM-DD" :placeholder="''" :disabled="saving || submitted" :aria-invalid="Boolean(errors.endTime)" :aria-describedby="errors.endTime ? 'create-end-error' : undefined" popper-class="travel-calendar" @change="errors.endTime = ''" />
+              <label for="create-trip-end">结束日期 <span aria-hidden="true">*</span></label>
+              <el-date-picker id="create-trip-end" ref="endInput" v-model="form.endTime" type="date" format="YYYY-MM-DD" value-format="YYYY-MM-DD" placeholder="可与开始日期相同" :disabled="saving || submitted" :aria-invalid="Boolean(errors.endTime)" :aria-describedby="errors.endTime ? 'create-end-error' : undefined" aria-required="true" popper-class="travel-calendar" @change="errors.endTime = ''" />
               <p v-if="errors.endTime" id="create-end-error" class="trip-field__error" role="alert">{{ errors.endTime }}</p>
             </div>
           </div>

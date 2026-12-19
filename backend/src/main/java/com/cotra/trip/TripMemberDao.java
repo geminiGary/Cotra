@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,48 +46,59 @@ public class TripMemberDao {
         }
     }
 
-    public List<TripSummaryResponse> listTripsByUser(long userId, String role) throws SQLException {
-        boolean roleFilter = "owner".equals(role) || "member".equals(role);
-        String sql = roleFilter 
-                ?  """
-                  SELECT trip_id, creator_id, creator_nickname, my_role, title,
-                         start_time, end_time, description, created_at, member_count
-                  FROM user_trip_overview
-                  WHERE user_id = ?
-                    AND my_role = ?
-                  ORDER BY start_time DESC, trip_id DESC
-                  """
-                : """
-                  SELECT trip_id, creator_id, creator_nickname, my_role, title,
-                         start_time, end_time, description, created_at, member_count
-                  FROM user_trip_overview
-                  WHERE user_id = ?
-                  ORDER BY start_time DESC, trip_id DESC
-                  """;
+    public List<TripSummaryResponse> listTripsByUser(
+            long userId, String role, String keyword,
+            LocalDate startDate, LocalDate endDate) throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+            SELECT trip_id, creator_id, creator_nickname, my_role, title,
+                   start_time, end_time, description, created_at, member_count
+            FROM user_trip_overview
+            WHERE user_id = ?
+            """);
+        List<Object> params = new ArrayList<>();
+        params.add(userId);
+        if (!"all".equals(role)) {
+            sql.append(" AND my_role = ?");
+            params.add(role);
+        }
+        if (keyword != null) {
+            sql.append(" AND INSTR(title, ?) > 0");
+            params.add(keyword);
+        }
+        // 旅行与查询区间相交，截止日包含整天。MySQL 最大日期无需再加一天。
+        if (startDate != null) {
+            sql.append(" AND end_time >= ?");
+            params.add(startDate.atStartOfDay());
+        }
+        if (endDate != null && endDate.isBefore(LocalDate.of(9999, 12, 31))) {
+            sql.append(" AND start_time < ?");
+            params.add(endDate.plusDays(1).atStartOfDay());
+        }
+        sql.append(" ORDER BY start_time DESC, trip_id DESC");
+
         try (Connection conn = dataSource.getConnection();
-             PreparedStatement statement = conn.prepareStatement(sql)) {
-                statement.setLong(1, userId);
-                if (roleFilter) {
-                    statement.setString(2, role);
+             PreparedStatement statement = conn.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) {
+                statement.setObject(i + 1, params.get(i));
+            }
+            List<TripSummaryResponse> result = new ArrayList<>();
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    result.add(new TripSummaryResponse(
+                        resultSet.getLong("trip_id"),
+                        resultSet.getLong("creator_id"),
+                        resultSet.getString("creator_nickname"),
+                        resultSet.getString("my_role"),
+                        resultSet.getString("title"),
+                        resultSet.getObject("start_time", LocalDateTime.class),
+                        resultSet.getObject("end_time", LocalDateTime.class),
+                        resultSet.getString("description"),
+                        resultSet.getObject("created_at", LocalDateTime.class),
+                        resultSet.getInt("member_count")
+                    ));
                 }
-                List<TripSummaryResponse> result = new ArrayList<>();
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    while (resultSet.next()) {
-                        result.add(new TripSummaryResponse(
-                            resultSet.getLong("trip_id"),
-                            resultSet.getLong("creator_id"),
-                            resultSet.getString("creator_nickname"),
-                            resultSet.getString("my_role"),
-                            resultSet.getString("title"),
-                            resultSet.getObject("start_time", LocalDateTime.class),
-                            resultSet.getObject("end_time", LocalDateTime.class),
-                            resultSet.getString("description"),
-                            resultSet.getObject("created_at", LocalDateTime.class),
-                            resultSet.getInt("member_count")
-                        ));
-                    }
-                }
-                return result;
+            }
+            return result;
         }
     }
 
@@ -119,20 +131,19 @@ public class TripMemberDao {
         }
     }
 
-    public void insertMember(long tripId, long userId, String role) throws SQLException {
+    public int insertMemberByUsername(long tripId, String username) throws SQLException {
         String sql = """
             INSERT INTO trip_members (trip_id, user_id, role)
-            VALUES (?, ?, ?)
+            SELECT ?, id, 'member'
+            FROM users
+            WHERE username = ? AND is_deleted = 0
             """;
 
         try (Connection conn = dataSource.getConnection();
              PreparedStatement statement = conn.prepareStatement(sql)) {
             statement.setLong(1, tripId);
-            statement.setLong(2, userId);
-            statement.setString(3, role);
-            if (statement.executeUpdate() != 1) {
-                throw new SQLException("添加旅行成员失败");
-            }
+            statement.setString(2, username);
+            return statement.executeUpdate();
         }
     }
 

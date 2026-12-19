@@ -8,19 +8,15 @@ import org.springframework.stereotype.Service;
 import com.cotra.common.ApiException;
 import com.cotra.common.ErrorCode;
 import com.cotra.trip.dto.TripMemberResponse;
-import com.cotra.user.User;
-import com.cotra.user.UserDao;
 
 @Service
 public class TripMemberService {
     private final TripService tripService;
     private final TripMemberDao tripMemberDao;
-    private final UserDao userDao;
 
-    public TripMemberService(TripService tripService, TripMemberDao tripMemberDao, UserDao userDao) {
+    public TripMemberService(TripService tripService, TripMemberDao tripMemberDao) {
         this.tripService = tripService;
         this.tripMemberDao = tripMemberDao;
-        this.userDao = userDao;
     }
 
     public List<TripMemberResponse> listMembers(long tripId, long currentUserId) throws SQLException {
@@ -31,14 +27,14 @@ public class TripMemberService {
     public List<TripMemberResponse> addMember(long tripId, long currentUserId, String username) throws SQLException {
         tripService.requireOwner(tripId, currentUserId);
 
-        if (username == null || username.strip().isEmpty()) {
+        if (username == null || username.isBlank()) {
             throw new ApiException(ErrorCode.INVALID_INPUT, "请输入同伴用户名");
         }
-        User targetUser = userDao.findByUsername(username.strip())
-                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "用户不存在"));
 
         try {
-            tripMemberDao.insertMember(tripId, targetUser.getId(), "member");
+            if (tripMemberDao.insertMemberByUsername(tripId, username.strip()) == 0) {
+                throw new ApiException(ErrorCode.NOT_FOUND, "用户不存在");
+            }
         } catch (SQLException ex) {
             if (ex.getErrorCode() == 1062) {
                 throw new ApiException(ErrorCode.CONFLICT, "该用户已是旅行成员");

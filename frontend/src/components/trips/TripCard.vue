@@ -1,13 +1,17 @@
 <script setup>
-defineProps({ trip: { type: Object, required: true } })
+import { computed } from 'vue'
+
+const props = defineProps({ trip: { type: Object, required: true } })
 const dateOnly = value => value ? String(value).slice(0, 10) : ''
+const start = computed(() => dateOnly(props.trip.startTime))
+const end = computed(() => dateOnly(props.trip.endTime))
 </script>
 
 <template>
   <article class="journey-card">
     <header class="journey-card__meta"><span>#{{ trip.tripId }}</span><span class="journey-card__role">{{ trip.myRole === 'owner' ? '创建者' : '同行者' }}</span></header>
     <h2>{{ trip.title }}</h2>
-    <p class="journey-card__dates"><time :datetime="dateOnly(trip.startTime)">{{ dateOnly(trip.startTime) }}</time><template v-if="trip.endTime"> — <time :datetime="dateOnly(trip.endTime)">{{ dateOnly(trip.endTime) }}</time></template></p>
+    <p class="journey-card__dates"><time :datetime="start">{{ start }}</time><template v-if="end && end !== start"> — <time :datetime="end">{{ end }}</time></template></p>
     <p v-if="trip.description?.trim()" class="journey-card__description">{{ trip.description }}</p>
     <footer>
       <p><span v-if="trip.creatorNickname?.trim()">{{ trip.creatorNickname }} · </span>{{ trip.memberCount }}人同行</p>
