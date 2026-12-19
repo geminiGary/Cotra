@@ -2,6 +2,7 @@ package com.cotra.note;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 
@@ -30,13 +31,34 @@ public class TravelNoteService {
         this.transactionRunner = transactionRunner;
     }
 
+    public List<TravelNoteResponse> list(long tripId, long currentUserId, Integer visitId,
+            Long authorId, boolean tripOnly) throws SQLException {
+        tripService.requireMember(tripId, currentUserId);
+        validateVisitId(visitId);
+        if (authorId != null && authorId <= 0) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "作者编号必须为正数");
+        }
+        if (tripOnly && visitId != null) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "仅查询整趟旅行的游记时不能指定到访记录");
+        }
+
+        return transactionRunner.execute(conn -> {
+            // 只要求查询者仍是旅行成员，已退出成员写过的游记仍可按作者筛选。
+            if (!tripVisitDao.isActiveMember(conn, tripId, currentUserId)) {
+                throw new ApiException(ErrorCode.FORBIDDEN, "仅旅行成员可以查看游记");
+            }
+            if (visitId != null && !travelNoteDao.visitExists(conn, tripId, visitId)) {
+                throw new ApiException(ErrorCode.NOT_FOUND, "到访记录不存在");
+            }
+            return travelNoteDao.listByTrip(conn, tripId, visitId, authorId, tripOnly);
+        });
+    }
+
     public TravelNoteResponse create(long tripId, long currentUserId, TravelNoteRequest body)
             throws SQLException {
         tripService.requireMember(tripId, currentUserId);
         Integer visitId = body.visitId();
-        if (visitId != null && visitId <= 0) {
-            throw new ApiException(ErrorCode.INVALID_INPUT, "到访编号必须为正数");
-        }
+        validateVisitId(visitId);
         String title = body.title() == null ? "" : body.title().strip();
         if (title.isEmpty() || title.codePointCount(0, title.length()) > 150) {
             throw new ApiException(ErrorCode.INVALID_INPUT, "游记标题需为 1-150 个字符");
@@ -63,5 +85,11 @@ public class TravelNoteService {
             int noteId = travelNoteDao.insert(conn, tripId, visitId, currentUserId, title, content);
             return travelNoteDao.findById(conn, tripId, noteId);
         });
+    }
+
+    private void validateVisitId(Integer visitId) {
+        if (visitId != null && visitId <= 0) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "到访编号必须为正数");
+        }
     }
 }
