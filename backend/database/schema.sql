@@ -35,6 +35,7 @@ CREATE TABLE locations (
     location_id INT PRIMARY KEY AUTO_INCREMENT,
     name VARCHAR(100) NOT NULL,
     region_id INT NOT NULL,
+    CONSTRAINT uk_location_region_name UNIQUE (region_id, name),
     CONSTRAINT fk_location_region FOREIGN KEY (region_id)
         REFERENCES regions (region_id) ON DELETE RESTRICT
 );
@@ -67,10 +68,12 @@ CREATE TABLE trip_members (
 );
 
 CREATE TABLE trip_locations (
+    visit_id INT PRIMARY KEY AUTO_INCREMENT,
     trip_id INT NOT NULL,
     location_id INT NOT NULL,
     visited_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (trip_id, location_id),
+    CONSTRAINT uk_trip_location_visit UNIQUE (trip_id, location_id, visited_at),
+    CONSTRAINT uk_trip_visit_id UNIQUE (trip_id, visit_id),
     CONSTRAINT fk_tl_trip FOREIGN KEY (trip_id)
         REFERENCES trips (trip_id) ON DELETE CASCADE,
     CONSTRAINT fk_tl_location FOREIGN KEY (location_id)
@@ -80,45 +83,36 @@ CREATE TABLE trip_locations (
 CREATE TABLE photos (
     photo_id INT PRIMARY KEY AUTO_INCREMENT,
     trip_id INT NOT NULL,
+    visit_id INT DEFAULT NULL,
     file_path VARCHAR(255) NOT NULL,
+    caption VARCHAR(255) DEFAULT NULL,
+    shot_time DATETIME DEFAULT NULL,
+    display_order INT NOT NULL DEFAULT 0,
     uploaded_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-
-    CONSTRAINT uk_photo_trip_id
-        UNIQUE (trip_id, photo_id),
-
-    CONSTRAINT uk_photo_file_path
-        UNIQUE (file_path),
-
+    CONSTRAINT uk_photo_file_path UNIQUE (file_path),
+    INDEX idx_photo_trip_order (trip_id, display_order),
     CONSTRAINT fk_photo_trip FOREIGN KEY (trip_id)
-        REFERENCES trips (trip_id) ON DELETE CASCADE
-);
-
-CREATE TABLE photo_locations (
-    photo_id INT NOT NULL,
-    trip_id INT NOT NULL,
-    location_id INT NOT NULL,
-
-    PRIMARY KEY (photo_id),
-
-    CONSTRAINT fk_pl_photo FOREIGN KEY (trip_id, photo_id)
-        REFERENCES photos (trip_id, photo_id)
-        ON DELETE CASCADE,
-
-    CONSTRAINT fk_pl_trip_location FOREIGN KEY (trip_id, location_id)
-        REFERENCES trip_locations (trip_id, location_id)
-        ON DELETE CASCADE
+        REFERENCES trips (trip_id) ON DELETE CASCADE,
+    CONSTRAINT fk_photo_visit FOREIGN KEY (trip_id, visit_id)
+        REFERENCES trip_locations (trip_id, visit_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE travel_notes (
     note_id INT PRIMARY KEY AUTO_INCREMENT,
     trip_id INT NOT NULL,
+    visit_id INT DEFAULT NULL,
+    author_id BIGINT NOT NULL,
     title VARCHAR(150) NOT NULL,
     content MEDIUMTEXT NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_note_trip FOREIGN KEY (trip_id)
-        REFERENCES trips (trip_id) ON DELETE CASCADE
+        REFERENCES trips (trip_id) ON DELETE CASCADE,
+    CONSTRAINT fk_note_visit FOREIGN KEY (trip_id, visit_id)
+        REFERENCES trip_locations (trip_id, visit_id) ON DELETE RESTRICT,
+    CONSTRAINT fk_note_author FOREIGN KEY (author_id)
+        REFERENCES users (id) ON DELETE RESTRICT
 );
 
 CREATE INDEX idx_photo_trip_time

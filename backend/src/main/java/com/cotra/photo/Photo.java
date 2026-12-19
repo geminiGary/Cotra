@@ -6,23 +6,19 @@ public class Photo {
 
     private final int photoId;
     private final int tripId;
+    private final Integer visitId;
     private final Integer locationId;
     private final String filePath;
     private final LocalDateTime uploadedAt;
 
-    //查询用
-    public Photo(int photoId, int tripId, Integer locationId,
+    public Photo(int photoId, int tripId, Integer visitId, Integer locationId,
                  String filePath, LocalDateTime uploadedAt) {
         this.photoId = photoId;
         this.tripId = tripId;
+        this.visitId = visitId;
         this.locationId = locationId;
         this.filePath = filePath;
         this.uploadedAt = uploadedAt;
-    }
-
-    //插入用，photoId和uploadedAt由数据库生成
-    public Photo(int tripId, Integer locationId, String filePath) {
-        this(0, tripId, locationId, filePath, null);
     }
 
     public int getPhotoId() {
@@ -31,6 +27,10 @@ public class Photo {
 
     public int getTripId() {
         return tripId;
+    }
+
+    public Integer getVisitId() {
+        return visitId;
     }
 
     public Integer getLocationId() {

@@ -16,13 +16,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.cotra.auth.LoginUser;
 import com.cotra.photo.PhotoService.PhotoFile;
 import com.cotra.photo.dto.MovePhotosRequest;
 import com.cotra.photo.dto.PhotoIdsRequest;
 import com.cotra.photo.dto.PhotoResponse;
-
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 
 @RestController
 public class PhotoController {
@@ -38,50 +36,54 @@ public class PhotoController {
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     public ResponseEntity<PhotoResponse> upload(
+            @LoginUser long currentUserId,
             @PathVariable("tripId") long tripId,
             @RequestParam("file") MultipartFile file,
+            @RequestParam(name = "visitId", required = false) Integer visitId,
             @RequestParam(name = "locationId", required = false)
-            Integer locationId,
-            HttpServletRequest request) throws SQLException {
+            Integer locationId) throws SQLException {
 
         PhotoResponse response = photoService.upload(
-                currentUserId(request),
+                currentUserId,
                 tripId,
                 file,
+                visitId,
                 locationId
         );
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }//上传一张旅行照片，locationId 可选
+    }//上传一张照片，可指定到访记录
 
     @GetMapping("/api/trips/{tripId}/photos")
     public ResponseEntity<List<PhotoResponse>> listByTrip(
+            @LoginUser long currentUserId,
             @PathVariable("tripId") long tripId,
+            @RequestParam(name = "visitId", required = false) Integer visitId,
             @RequestParam(name = "locationId", required = false)
             Integer locationId,
             @RequestParam(name = "unclassified", required = false)
-            Boolean unclassified,
-            HttpServletRequest request) throws SQLException {
+            Boolean unclassified) throws SQLException {
 
         return ResponseEntity.ok(
                 photoService.listByTrip(
-                        currentUserId(request),
+                        currentUserId,
                         tripId,
+                        visitId,
                         locationId,
                         unclassified
                 )
         );
-    }//查询一个行程的照片，可按地点或未分类筛选
+    }//查询一个行程的照片，可按到访、地点或未分类筛选
 
     @GetMapping("/api/trips/{tripId}/photos/{photoId}")
     public ResponseEntity<PhotoResponse> getById(
+            @LoginUser long currentUserId,
             @PathVariable("tripId") long tripId,
-            @PathVariable("photoId") int photoId,
-            HttpServletRequest request) throws SQLException {
+            @PathVariable("photoId") int photoId) throws SQLException {
 
         return ResponseEntity.ok(
                 photoService.getById(
-                        currentUserId(request),
+                        currentUserId,
                         tripId,
                         photoId
                 )
@@ -90,12 +92,12 @@ public class PhotoController {
 
     @GetMapping("/api/trips/{tripId}/photos/{photoId}/file")
     public ResponseEntity<Resource> loadFile(
+            @LoginUser long currentUserId,
             @PathVariable("tripId") long tripId,
-            @PathVariable("photoId") int photoId,
-            HttpServletRequest request) throws SQLException {
+            @PathVariable("photoId") int photoId) throws SQLException {
 
         PhotoFile photoFile = photoService.loadFile(
-                currentUserId(request),
+                currentUserId,
                 tripId,
                 photoId
         );
@@ -107,55 +109,39 @@ public class PhotoController {
 
     @PostMapping("/api/trips/{tripId}/photos/move")
     public ResponseEntity<List<PhotoResponse>> move(
+            @LoginUser long currentUserId,
             @PathVariable("tripId") long tripId,
-            @RequestBody MovePhotosRequest body,
-            HttpServletRequest request) throws SQLException {
+            @RequestBody MovePhotosRequest body) throws SQLException {
 
         return ResponseEntity.ok(
                 photoService.move(
-                        currentUserId(request),
+                        currentUserId,
                         tripId,
                         body
                 )
         );
-    }//批量移动照片到某个地点，或转为未分类
+    }//批量移动到某次到访或移回旅行相册
 
     @DeleteMapping("/api/trips/{tripId}/photos/{photoId}")
     public ResponseEntity<Void> delete(
+            @LoginUser long currentUserId,
             @PathVariable("tripId") long tripId,
-            @PathVariable("photoId") int photoId,
-            HttpServletRequest request) throws SQLException {
+            @PathVariable("photoId") int photoId) throws SQLException {
 
-        photoService.delete(currentUserId(request), tripId, photoId);
+        photoService.delete(currentUserId, tripId, photoId);
 
         return ResponseEntity.noContent().build();
     }//删除某张照片
 
     @PostMapping("/api/trips/{tripId}/photos/delete")
     public ResponseEntity<Void> deleteBatch(
+            @LoginUser long currentUserId,
             @PathVariable("tripId") long tripId,
-            @RequestBody PhotoIdsRequest body,
-            HttpServletRequest request) throws SQLException {
+            @RequestBody PhotoIdsRequest body) throws SQLException {
 
-        photoService.deleteBatch(currentUserId(request), tripId, body);
+        photoService.deleteBatch(currentUserId, tripId, body);
 
         return ResponseEntity.noContent().build();
     }//批量删除照片
 
-    private Long currentUserId(HttpServletRequest request) {
-
-        HttpSession session = request.getSession(false);
-
-        if (session == null) {
-            return null;
-        }
-
-        Object userId = session.getAttribute("userId");
-
-        if (userId instanceof Long id) {
-            return id;
-        }
-
-        return null;
-    }
 }
