@@ -12,6 +12,7 @@ import com.cotra.common.ApiException;
 import com.cotra.common.ErrorCode;
 import com.cotra.common.TransactionRunner;
 import com.cotra.location.LocationDao;
+import com.cotra.note.TravelNoteDao;
 import com.cotra.trip.dto.TripVisitRequest;
 import com.cotra.trip.dto.TripVisitResponse;
 import com.cotra.trip.dto.VisitTimelineResponse;
@@ -21,13 +22,15 @@ public class TripVisitService {
     private final TripService tripService;
     private final LocationDao locationDao;
     private final TripVisitDao tripVisitDao;
+    private final TravelNoteDao travelNoteDao;
     private final TransactionRunner transactionRunner;
 
     public TripVisitService(TripService tripService, LocationDao locationDao,
-            TripVisitDao tripVisitDao, TransactionRunner transactionRunner) {
+            TripVisitDao tripVisitDao, TravelNoteDao travelNoteDao, TransactionRunner transactionRunner) {
         this.tripService = tripService;
         this.locationDao = locationDao;
         this.tripVisitDao = tripVisitDao;
+        this.travelNoteDao = travelNoteDao;
         this.transactionRunner = transactionRunner;
     }
 
@@ -96,11 +99,20 @@ public class TripVisitService {
         });
     }
 
-    public void delete(long tripId, int visitId, long currentUserId) throws SQLException {
+    public void delete(long tripId, int visitId, long currentUserId, boolean detachDepartedNotes)
+            throws SQLException {
         tripService.requireMember(tripId, currentUserId);
         validateVisitId(visitId);
         transactionRunner.executeWithoutResult(conn -> {
             lockTripForMember(conn, tripId, currentUserId);
+            boolean owner = tripVisitDao.isOwner(conn, tripId, currentUserId);
+            if (detachDepartedNotes && !owner) {
+                throw new ApiException(ErrorCode.FORBIDDEN, "只有旅行创建者可以将离队成员的游记移回整趟旅行");
+            }
+            if (!tripVisitDao.lockVisit(conn, tripId, visitId)) {
+                throw new ApiException(ErrorCode.NOT_FOUND, "到访记录不存在");
+            }
+            prepareVisitDeletion(conn, tripId, visitId, owner, detachDepartedNotes);
             try {
                 if (tripVisitDao.delete(conn, tripId, visitId) == 0) {
                     throw new ApiException(ErrorCode.NOT_FOUND, "到访记录不存在");
@@ -113,6 +125,32 @@ public class TripVisitService {
                 throw ex;
             }
         });
+    }
+
+    private void prepareVisitDeletion(Connection conn, long tripId, int visitId, boolean owner,
+            boolean detachDepartedNotes) throws SQLException {
+        // 再次确认也必须重新查询。期间可能新增了图文，或原作者已重新入队。
+        TripVisitDao.VisitReferences refs = tripVisitDao.getReferences(conn, tripId, visitId);
+        if (refs.hasPhotos() || refs.memberNotes() > 0) {
+            throw new ApiException(ErrorCode.CONFLICT, "该到访记录仍有关联照片或游记，请先处理后再删除");
+        }
+        if (refs.departedNotes() == 0) {
+            if (detachDepartedNotes) {
+                throw new ApiException(ErrorCode.CONFLICT, "到访关联已变化，请刷新后重试");
+            }
+            return;
+        }
+        if (!owner) {
+            throw new ApiException(ErrorCode.CONFLICT, "该到访仍关联已离队成员的游记，请联系旅行创建者处理");
+        }
+        if (!detachDepartedNotes) {
+            throw new ApiException(ErrorCode.VISIT_HAS_DEPARTED_NOTES, "该到访关联了 " + refs.departedNotes()
+                    + " 篇已离队成员的游记。确认后，这些游记将移回整趟旅行，作者、标题和正文保持不变，随后删除本次到访。");
+        }
+        int detached = travelNoteDao.detachDepartedNotes(conn, tripId, visitId);
+        if (detached != refs.departedNotes()) {
+            throw new ApiException(ErrorCode.CONFLICT, "到访关联已变化，请刷新后重试");
+        }
     }
 
     private void lockTripForMember(Connection conn, long tripId, long currentUserId) throws SQLException {

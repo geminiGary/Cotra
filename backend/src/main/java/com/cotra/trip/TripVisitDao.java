@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import javax.sql.DataSource;
 
@@ -191,6 +192,22 @@ public class TripVisitDao {
         }
     }
 
+    public boolean isOwner(Connection conn, long tripId, long currentUserId) throws SQLException {
+        String sql = """
+                SELECT 1 FROM trips t
+                JOIN trip_members tm ON tm.trip_id = t.trip_id AND tm.user_id = t.creator_id
+                WHERE t.trip_id = ? AND t.creator_id = ? AND tm.role = 'owner'
+                FOR SHARE
+                """;
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setLong(1, tripId);
+            statement.setLong(2, currentUserId);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     public boolean lockVisit(Connection conn, long tripId, int visitId) throws SQLException {
         String sql = "SELECT 1 FROM trip_locations WHERE trip_id = ? AND visit_id = ? FOR UPDATE";
         try (PreparedStatement statement = conn.prepareStatement(sql)) {
@@ -198,6 +215,34 @@ public class TripVisitDao {
             statement.setInt(2, visitId);
             try (ResultSet rs = statement.executeQuery()) {
                 return rs.next();
+            }
+        }
+    }
+
+    public record VisitReferences(boolean hasPhotos, int memberNotes, int departedNotes) {
+    }
+
+    // 在锁定旅行和目标到访后查询。照片独立判断，避免多张照片导致游记数重复。
+    public VisitReferences getReferences(Connection conn, long tripId, int visitId) throws SQLException {
+        String sql = """
+                SELECT EXISTS (SELECT 1 FROM photos WHERE trip_id = ? AND visit_id = ?) AS has_photos,
+                       COUNT(tm.user_id) AS member_notes,
+                       COUNT(*) - COUNT(tm.user_id) AS departed_notes
+                FROM travel_notes n
+                LEFT JOIN trip_members tm ON tm.trip_id = n.trip_id AND tm.user_id = n.author_id
+                WHERE n.trip_id = ? AND n.visit_id = ?
+                """;
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setLong(1, tripId);
+            statement.setInt(2, visitId);
+            statement.setLong(3, tripId);
+            statement.setInt(4, visitId);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (!rs.next()) {
+                    throw new SQLException("未取得到访关联信息");
+                }
+                return new VisitReferences(rs.getBoolean("has_photos"),
+                        rs.getInt("member_notes"), rs.getInt("departed_notes"));
             }
         }
     }
@@ -243,6 +288,26 @@ public class TripVisitDao {
             statement.setInt(4, visitId);
             // lockVisit 已确认记录存在，原样保存也算成功。
             statement.executeUpdate();
+        }
+    }
+
+    public record VisitDates(LocalDate first, LocalDate last) {}
+
+    public Optional<VisitDates> findVisitDates(Connection conn, long tripId) throws SQLException {
+        String sql = """
+                SELECT DATE(MIN(visited_at)) AS first_day, DATE(MAX(visited_at)) AS last_day
+                FROM trip_locations WHERE trip_id = ?
+                """;
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setLong(1, tripId);
+            try (ResultSet rs = statement.executeQuery()) {
+                rs.next();
+                LocalDate first = rs.getObject("first_day", LocalDate.class);
+                if (first == null) {
+                    return Optional.empty();
+                }
+                return Optional.of(new VisitDates(first, rs.getObject("last_day", LocalDate.class)));
+            }
         }
     }
 

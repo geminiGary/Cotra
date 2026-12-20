@@ -30,6 +30,26 @@ public class PhotoDao {
                AND v.visit_id = p.visit_id
             """;
 
+    // 调用方已锁定旅行。只返回本次删除的路径，事务提交之前不能碰磁盘文件。
+    public List<String> deleteByTripId(Connection conn, long tripId) throws SQLException {
+        List<String> paths = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement("SELECT file_path FROM photos WHERE trip_id = ?")) {
+            ps.setLong(1, tripId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    paths.add(rs.getString("file_path"));
+                }
+            }
+        }
+        try (PreparedStatement ps = conn.prepareStatement("DELETE FROM photos WHERE trip_id = ?")) {
+            ps.setLong(1, tripId);
+            if (ps.executeUpdate() != paths.size()) {
+                throw new SQLException("删除旅行时照片数量发生变化");
+            }
+        }
+        return paths;
+    }
+
     public boolean lockTrip(Connection conn, int tripId)
             throws SQLException {
 

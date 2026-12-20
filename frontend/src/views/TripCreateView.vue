@@ -120,6 +120,8 @@ async function submit() {
       const field = message.includes('标题') ? 'title' : message.includes('结束') ? 'endTime' : message.includes('开始') ? 'startTime' : message.includes('说明') ? 'description' : null
       if (field) errors[field] = message
       else serverError.value = message
+    } else if (props.editing && status === 409) {
+      serverError.value = error.response.data?.message || '请调整旅行日期，确保包含所有已有到访。'
     } else if (props.editing && [403, 404].includes(status)) {
       loadRetryable.value = false
       loadMessage.value = status === 403 ? '仅创建者可编辑旅行' : '旅行不存在'

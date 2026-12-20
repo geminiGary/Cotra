@@ -27,26 +27,64 @@ public class TransactionRunner {
 
     public <T> T execute(SqlCallback<T> callback) throws SQLException {
         try (Connection conn = dataSource.getConnection()) {
-            boolean originalAutoCommit = conn.getAutoCommit();
-            conn.setAutoCommit(false);
+            return runTransaction(conn, callback);
+        }
+    }
+
+    /** 在事务开始前设置隔离级别和只读模式，归还连接前恢复原设置。 */
+    public <T> T execute(int isolation, boolean readOnly, SqlCallback<T> callback) throws SQLException {
+        try (Connection conn = dataSource.getConnection()) {
+            int originalIsolation = conn.getTransactionIsolation();
+            boolean originalReadOnly = conn.isReadOnly();
             try {
-                T result = callback.execute(conn);
-                conn.commit();
-                return result;
-            } catch (SQLException | RuntimeException | Error ex) {
-                try {
-                    conn.rollback();
-                } catch (SQLException rollbackEx) {
-                    ex.addSuppressed(rollbackEx);
+                if (isolation != originalIsolation) {
+                    conn.setTransactionIsolation(isolation);
                 }
-                throw ex;
+                if (readOnly != originalReadOnly) {
+                    conn.setReadOnly(readOnly);
+                }
+                return runTransaction(conn, callback);
             } finally {
                 try {
-                    conn.setAutoCommit(originalAutoCommit);
-                } catch (SQLException ignored) {
+                    if (readOnly != originalReadOnly) {
+                        conn.setReadOnly(originalReadOnly);
+                    }
+                } finally {
+                    if (isolation != originalIsolation) {
+                        conn.setTransactionIsolation(originalIsolation);
+                    }
                 }
             }
         }
+    }
+
+    private <T> T runTransaction(Connection conn, SqlCallback<T> callback) throws SQLException {
+        boolean originalAutoCommit = conn.getAutoCommit();
+        conn.setAutoCommit(false);
+        try {
+            T result = callback.execute(conn);
+            conn.commit();
+            return result;
+        } catch (SQLException | RuntimeException | Error ex) {
+            try {
+                conn.rollback();
+            } catch (SQLException rollbackEx) {
+                ex.addSuppressed(rollbackEx);
+            }
+            throw ex;
+        } finally {
+            try {
+                conn.setAutoCommit(originalAutoCommit);
+            } catch (SQLException ignored) {
+            }
+        }
+    }
+
+    public void executeWithoutResult(int isolation, SqlAction action) throws SQLException {
+        execute(isolation, false, conn -> {
+            action.execute(conn);
+            return null;
+        });
     }
 
     public void executeWithoutResult(SqlAction action) throws SQLException {

@@ -26,22 +26,27 @@ public class TripMemberDao {
     }
 
     public Optional<String> findUserRole(long tripId, long userId) throws SQLException {
+        try (Connection conn = dataSource.getConnection()) {
+            return findUserRole(conn, tripId, userId);
+        }
+    }
+
+    public Optional<String> findUserRole(Connection conn, long tripId, long userId) throws SQLException {
         String sql = """
-            SELECT role 
+            SELECT role
             FROM trip_members
             WHERE trip_id = ?
             AND user_id = ?
             """;
 
-        try (Connection conn = dataSource.getConnection();
-             PreparedStatement statement = conn.prepareStatement(sql)) {
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
             statement.setLong(1, tripId);
             statement.setLong(2, userId);
             try (ResultSet resultSet = statement.executeQuery()) {
                 if (resultSet.next()) {
                     return Optional.of(resultSet.getString("role"));
                 }
-                return Optional.empty(); 
+                return Optional.empty();
             }
         }
     }
@@ -147,7 +152,7 @@ public class TripMemberDao {
         }
     }
 
-    public int deleteMember(long tripId, long userId) throws SQLException {
+    public int deleteMember(Connection conn, long tripId, long userId) throws SQLException {
         String sql = """
             DELETE FROM trip_members
             WHERE trip_id = ?
@@ -155,8 +160,7 @@ public class TripMemberDao {
               AND role <> 'owner'
             """;
 
-        try (Connection conn = dataSource.getConnection();
-             PreparedStatement statement = conn.prepareStatement(sql)) {
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
             statement.setLong(1, tripId);
             statement.setLong(2, userId);
             return statement.executeUpdate();

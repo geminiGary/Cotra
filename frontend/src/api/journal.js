@@ -11,7 +11,7 @@ export function tripJournal(tripId) {
     saveVisit: (id, data) => id
       ? request.put(base + '/visits/' + id, data, quiet)
       : request.post(base + '/visits', data, quiet),
-    deleteVisit: id => request.delete(base + '/visits/' + id, quiet),
+    deleteVisit: (id, params) => request.delete(base + '/visits/' + id, { ...quiet, params }),
     photos: (signal, params) => read(base + '/photos', signal, params),
     upload(file, visitId, signal) {
       const body = new FormData()

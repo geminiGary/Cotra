@@ -133,6 +133,32 @@ public class TravelNoteDao {
         }
     }
 
+    // 删除到访时仅解除已离队作者的关联。显式保留 updated_at，避免 MySQL 将归档视为作者编辑。
+    public int detachDepartedNotes(Connection conn, long tripId, int visitId) throws SQLException {
+        String sql = """
+                UPDATE travel_notes n
+                SET visit_id = NULL, updated_at = updated_at
+                WHERE n.trip_id = ? AND n.visit_id = ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM trip_members tm
+                      WHERE tm.trip_id = n.trip_id AND tm.user_id = n.author_id
+                  )
+                """;
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setLong(1, tripId);
+            statement.setInt(2, visitId);
+            return statement.executeUpdate();
+        }
+    }
+
+    public int deleteByTripId(Connection conn, long tripId) throws SQLException {
+        String sql = "DELETE FROM travel_notes WHERE trip_id = ?";
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setLong(1, tripId);
+            return statement.executeUpdate();
+        }
+    }
+
     public TravelNoteResponse findById(Connection conn, long tripId, int noteId) throws SQLException {
         String sql = SELECT_NOTE + " AND n.note_id = ?";
         try (PreparedStatement statement = conn.prepareStatement(sql)) {

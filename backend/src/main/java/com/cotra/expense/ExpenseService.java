@@ -10,14 +10,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import javax.sql.DataSource;
-
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.Assert;
 
+import com.cotra.common.ApiException;
+import com.cotra.common.ErrorCode;
+import com.cotra.common.TransactionRunner;
 import com.cotra.expense.dto.CreateExpenseRequest;
 import com.cotra.expense.dto.ExpenseBalanceItem;
 import com.cotra.expense.dto.ExpenseResponse;
@@ -29,291 +26,250 @@ import com.cotra.expense.dto.ExpenseSettlementDto.SettlementRequest;
 import com.cotra.expense.dto.ExpenseSettlementDto.SettlementSummary;
 
 @Service
-@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class ExpenseService {
+    private static final BigDecimal MAX_AMOUNT = new BigDecimal("99999999.99");
 
-    private final JdbcTemplate jdbcTemplate;
+    private final TransactionRunner transactionRunner;
     private final ExpenseDao expenseDao;
 
-    public ExpenseService(DataSource dataSource, ExpenseDao expenseDao) {
-        this.jdbcTemplate = new JdbcTemplate(dataSource);
+    public ExpenseService(TransactionRunner transactionRunner, ExpenseDao expenseDao) {
+        this.transactionRunner = transactionRunner;
         this.expenseDao = expenseDao;
     }
 
-    /* ---------------- 创建支出 ---------------- */
-
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public ExpenseResponse create(Long currentUserId,
-                                  CreateExpenseRequest request) {
-
-        return jdbcTemplate.execute((Connection conn) -> {
-
-            int tripId = request.getTripId();
-
-            //锁定当前旅行，防止记账和结算同时进行
-            expenseDao.lockTrip(conn, tripId);
-
-            //获取当前旅行的全部有效成员
-            Set<Long> memberIds =
-                    expenseDao.findActiveMemberIds(conn, tripId);
-
-            Assert.isTrue(memberIds.contains(currentUserId),
-                    "记账人必须是旅行成员");
-
-            Assert.isTrue(memberIds.contains(request.getPayerId()),
-                    "垫付人必须是旅行成员");
-
-            //组装分摊明细
-            List<ExpenseShare> shares = new ArrayList<>();
-
-            BigDecimal sum = BigDecimal.ZERO;
-
-            for (ExpenseShareItem item : request.getShares()) {
-
-                Assert.isTrue(memberIds.contains(item.getUserId()),
-                        "分摊人必须是旅行成员");
-
-                BigDecimal shareAmount =
-                        item.getShareAmount().setScale(2);
-
-                sum = sum.add(shareAmount);
-
-                shares.add(new ExpenseShare(
-                        item.getUserId(),
-                        shareAmount
-                ));
+    public ExpenseResponse create(long currentUserId, CreateExpenseRequest request) throws SQLException {
+        if (request == null) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "请填写支出信息");
+        }
+        int tripId = validateId(request.getTripId(), "旅行");
+        return transactionRunner.execute(Connection.TRANSACTION_READ_COMMITTED, false, conn -> {
+            lockTrip(conn, tripId);
+            Set<Long> members = expenseDao.findActiveMemberIds(conn, tripId);
+            if (!members.contains(currentUserId)) {
+                throw new ApiException(ErrorCode.FORBIDDEN, "仅旅行成员可以记账");
             }
-
-            //分摊金额合计必须等于消费总额
-            Assert.isTrue(sum.compareTo(request.getAmount()) == 0,
-                    "分摊金额合计必须等于消费总额");
-
-            //创建支出对象，当前登录用户自动成为记账人
-            Expense expense = new Expense(
-                    tripId,
-                    currentUserId,
-                    request.getPayerId(),
-                    request.getAmount().setScale(2),
-                    request.getReason(),
-                    request.getExpenseTime(),
-                    request.getLocation()
-            );
-
-            //插入支出主表
+            if (!members.contains(request.getPayerId())) {
+                throw new ApiException(ErrorCode.INVALID_INPUT, "垫付人必须是旅行成员");
+            }
+            BigDecimal amount = validateAmount(request.getAmount(), "支出金额");
+            String reason = validateText(request.getReason(), "支出事由", true);
+            String location = validateText(request.getLocation(), "支出地点", false);
+            var time = request.getExpenseTime();
+            if (time == null || time.getYear() < 1000 || time.getYear() > 9999) {
+                throw new ApiException(ErrorCode.INVALID_INPUT, "请填写有效的消费时间，年份须在 1000 至 9999 之间");
+            }
+            List<ExpenseShare> shares = validateShares(request.getShares(), members, amount);
+            Expense expense = new Expense(tripId, currentUserId, request.getPayerId(),
+                    amount, reason, time.withNano(0), location);
             int expenseId = expenseDao.insert(conn, expense);
-
-            //插入分摊明细
             expenseDao.insertShares(conn, expenseId, shares);
-
-            //返回创建后的支出详情
-            return toResponse(
-                    expenseDao.findById(conn, expenseId),
-                    shares
-            );
+            return toResponse(requireExpense(conn, expenseId), shares);
         });
     }
 
-    /* ---------------- 查询单笔支出 ---------------- */
-
-    public ExpenseResponse getById(Long currentUserId, int expenseId) {
-
-        return jdbcTemplate.execute((Connection conn) -> {
-
-            Expense expense = expenseDao.findById(conn, expenseId);
-
-            Assert.notNull(expense, "支出不存在");
-
+    public ExpenseResponse getById(long currentUserId, int expenseId) throws SQLException {
+        validateId(expenseId, "支出");
+        return transactionRunner.execute(Connection.TRANSACTION_REPEATABLE_READ, true, conn -> {
+            Expense expense = requireExpense(conn, expenseId);
             checkMember(conn, expense.getTripId(), currentUserId);
-
-            List<ExpenseShare> shares =
-                    expenseDao.findShares(conn, expenseId);
-
-            return toResponse(expense, shares);
+            return toResponse(expense, expenseDao.findShares(conn, expenseId));
         });
     }
 
-    /* ---------------- 查询旅行全部支出 ---------------- */
-
-    public List<ExpenseResponse> listByTrip(Long currentUserId,
-                                            long tripId) {
-
-        return jdbcTemplate.execute((Connection conn) -> {
-
-            int id = Math.toIntExact(tripId);
-
+    public List<ExpenseResponse> listByTrip(long currentUserId, long tripId) throws SQLException {
+        int id = validateId(tripId, "旅行");
+        return transactionRunner.execute(Connection.TRANSACTION_REPEATABLE_READ, true, conn -> {
             checkMember(conn, id, currentUserId);
-
-            //settlementId传入null，查询全部消费
             return loadExpenseList(conn, id, null);
         });
     }
 
-    /* ---------------- 删除支出 ---------------- */
-
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void delete(Long currentUserId, int expenseId) {
-
-        jdbcTemplate.execute((Connection conn) -> {
-
-            Expense expense = expenseDao.findById(conn, expenseId);
-
-            Assert.notNull(expense, "支出不存在");
-
-            int tripId = expense.getTripId();
-
-            expenseDao.lockTrip(conn, tripId);
-
+    public void delete(long currentUserId, int expenseId) throws SQLException {
+        validateId(expenseId, "支出");
+        transactionRunner.executeWithoutResult(Connection.TRANSACTION_READ_COMMITTED, conn -> {
+            // 首次读取只确定锁哪一趟旅行。等待行锁期间，支出可能已被删除或结算。
+            int tripId = requireExpense(conn, expenseId).getTripId();
+            lockTrip(conn, tripId);
             checkMember(conn, tripId, currentUserId);
-
-            //DAO中的删除语句已经限制了记账人和未结算状态
-            boolean deleted = expenseDao.deleteById(
-                    conn,
-                    expenseId,
-                    tripId,
-                    currentUserId
-            );
-
-            Assert.isTrue(deleted,
-                    "只能删除自己记录的未结算支出");
-
-            return null;
+            Expense expense = requireExpense(conn, expenseId);
+            if (expense.getRecorderId() != currentUserId) {
+                throw new ApiException(ErrorCode.FORBIDDEN, "只能删除自己记录的支出");
+            }
+            if (expense.isSettled()) {
+                throw new ApiException(ErrorCode.CONFLICT, "已结算的支出不能删除");
+            }
+            if (!expenseDao.deleteById(conn, expenseId, tripId, currentUserId)) {
+                throw new ApiException(ErrorCode.CONFLICT, "支出状态已变化，请刷新账本");
+            }
         });
     }
 
-    /* ---------------- 查询当前成员余额 ---------------- */
-
-    public List<ExpenseBalanceItem> balances(Long currentUserId,
-                                              long tripId) {
-
-        return jdbcTemplate.execute((Connection conn) -> {
-
-            int id = Math.toIntExact(tripId);
-
+    public List<ExpenseBalanceItem> balances(long currentUserId, long tripId) throws SQLException {
+        int id = validateId(tripId, "旅行");
+        return transactionRunner.execute(Connection.TRANSACTION_REPEATABLE_READ, true, conn -> {
             checkMember(conn, id, currentUserId);
-
-            //仅统计未结算消费
             return expenseDao.findBalances(conn, id);
         });
     }
 
-    /* ---------------- 统一结算预览 ---------------- */
-
-    public SettlementPreview previewSettlement(Long currentUserId,
-                                                 long tripId) {
-
-        return jdbcTemplate.execute((Connection conn) -> {
-
-            int id = Math.toIntExact(tripId);
-
+    public SettlementPreview previewSettlement(long currentUserId, long tripId) throws SQLException {
+        int id = validateId(tripId, "旅行");
+        return transactionRunner.execute(Connection.TRANSACTION_REPEATABLE_READ, true, conn -> {
             checkMember(conn, id, currentUserId);
-
             return loadSettlementPreview(conn, id);
         });
     }
 
-    /* ---------------- 执行统一结算 ---------------- */
-
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public SettlementDetail settle(Long currentUserId,
-                                   long tripId,
-                                   SettlementRequest request) {
-
-        return jdbcTemplate.execute((Connection conn) -> {
-
-            int id = Math.toIntExact(tripId);
-
-            //锁定当前旅行，防止重复结算
-            expenseDao.lockTrip(conn, id);
-
+    public SettlementDetail settle(long currentUserId, long tripId, SettlementRequest request)
+            throws SQLException {
+        int id = validateId(tripId, "旅行");
+        return transactionRunner.execute(Connection.TRANSACTION_READ_COMMITTED, false, conn -> {
+            lockTrip(conn, id);
             checkMember(conn, id, currentUserId);
+            Set<Integer> expectedIds = validateSettlement(request);
+            SettlementPreview preview = loadSettlementPreview(conn, id);
+            if (preview.unsettledExpenseCount() == 0) {
+                throw new ApiException(ErrorCode.CONFLICT, "当前没有待结算的支出");
+            }
+            if (!expectedIds.equals(new HashSet<>(preview.unsettledExpenseIds()))) {
+                throw new ApiException(ErrorCode.CONFLICT, "支出记录已变化，请重新预览结算");
+            }
+            checkBalances(preview);
 
-            //确认成员已经完成线下转账
-            Assert.isTrue(request.confirmed(),
-                    "请确认已经完成线下转账");
-
-            //获取当前待结算消费及成员余额
-            SettlementPreview preview =
-                    loadSettlementPreview(conn, id);
-
-            Assert.isTrue(preview.unsettledExpenseCount() > 0,
-                    "当前没有待结算消费");
-
-            //检查预览之后是否有消费被新增或删除
-            Set<Integer> expectedIds =
-                    new HashSet<>(request.expectedExpenseIds());
-
-            Set<Integer> actualIds =
-                    new HashSet<>(preview.unsettledExpenseIds());
-
-            Assert.isTrue(expectedIds.equals(actualIds),
-                    "消费记录发生变化，请重新确认");
-
-            //第一步：创建结算记录
-            int settlementId = expenseDao.insertSettlement(
-                    conn,
-                    id,
-                    currentUserId,
-                    preview.unsettledAmount(),
-                    preview.unsettledExpenseCount()
-            );
-
-            //第二步：保存结算前每个成员的余额快照
-            expenseDao.insertSettlementBalances(
-                    conn,
-                    settlementId,
-                    preview.balances()
-            );
-
-            //第三步：将全部未结算消费关联到本次结算记录
-            expenseDao.settleAll(conn, id, settlementId);
-
-            //返回本次结算详情
+            int settlementId = expenseDao.insertSettlement(conn, id, currentUserId,
+                    preview.unsettledAmount(), preview.unsettledExpenseCount());
+            expenseDao.insertSettlementBalances(conn, settlementId, preview.balances());
+            if (expenseDao.settleAll(conn, id, settlementId) != preview.unsettledExpenseCount()) {
+                throw new ApiException(ErrorCode.CONFLICT, "结算笔数与预览不一致，请刷新账本");
+            }
             return loadSettlementDetail(conn, id, settlementId);
         });
     }
 
-    /* ---------------- 查询历史结算列表 ---------------- */
-
-    public List<SettlementSummary> listSettlements(
-            Long currentUserId, long tripId) {
-
-        return jdbcTemplate.execute((Connection conn) -> {
-
-            int id = Math.toIntExact(tripId);
-
+    public List<SettlementSummary> listSettlements(long currentUserId, long tripId) throws SQLException {
+        int id = validateId(tripId, "旅行");
+        return transactionRunner.execute(Connection.TRANSACTION_REPEATABLE_READ, true, conn -> {
             checkMember(conn, id, currentUserId);
-
             return expenseDao.findSettlements(conn, id);
         });
     }
 
-    /* ---------------- 查询历史结算详情 ---------------- */
-
-    public SettlementDetail getSettlementById(
-            Long currentUserId, long tripId, int settlementId) {
-
-        return jdbcTemplate.execute((Connection conn) -> {
-
-            int id = Math.toIntExact(tripId);
-
+    public SettlementDetail getSettlementById(long currentUserId, long tripId, int settlementId)
+            throws SQLException {
+        int id = validateId(tripId, "旅行");
+        validateId(settlementId, "结算");
+        return transactionRunner.execute(Connection.TRANSACTION_REPEATABLE_READ, true, conn -> {
             checkMember(conn, id, currentUserId);
-
             return loadSettlementDetail(conn, id, settlementId);
         });
     }
 
-    /* ---------------- 以下为内部辅助方法 ---------------- */
+    private int validateId(long value, String name) {
+        if (value <= 0 || value > Integer.MAX_VALUE) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, name + "编号无效");
+        }
+        return (int) value;
+    }
 
-    /* 检查当前用户是否属于该旅行 */
-    private void checkMember(Connection conn, int tripId,
-                             Long currentUserId) throws SQLException {
+    private BigDecimal validateAmount(BigDecimal value, String name) {
+        if (value == null || value.signum() <= 0 || value.compareTo(MAX_AMOUNT) > 0 || value.scale() > 2) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, name + "须在 0.01 至 99999999.99 元之间，最多两位小数");
+        }
+        return value.setScale(2);
+    }
 
-        Assert.isTrue(
-                currentUserId != null
-                        && expenseDao.isActiveMember(
-                                conn, tripId, currentUserId),
-                "当前用户不是该旅行的成员"
-        );
+    private String validateText(String value, String name, boolean required) {
+        String text = value == null ? "" : value.strip();
+        if (text.isEmpty()) {
+            if (required) {
+                throw new ApiException(ErrorCode.INVALID_INPUT, "请填写" + name);
+            }
+            return null;
+        }
+        if (text.codePointCount(0, text.length()) > 100) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, name + "不能超过 100 个字符");
+        }
+        return text;
+    }
+
+    private List<ExpenseShare> validateShares(List<ExpenseShareItem> items,
+            Set<Long> members, BigDecimal amount) {
+        if (items == null || items.isEmpty()) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "请至少选择一位分摊人");
+        }
+        Set<Long> seen = new HashSet<>();
+        List<ExpenseShare> shares = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        for (ExpenseShareItem item : items) {
+            if (item == null || !members.contains(item.getUserId())) {
+                throw new ApiException(ErrorCode.INVALID_INPUT, "分摊人必须是旅行成员");
+            }
+            if (!seen.add(item.getUserId())) {
+                throw new ApiException(ErrorCode.INVALID_INPUT, "分摊人不能重复");
+            }
+            BigDecimal share = validateAmount(item.getShareAmount(), "分摊金额");
+            shares.add(new ExpenseShare(item.getUserId(), share));
+            total = total.add(share);
+        }
+        if (total.compareTo(amount) != 0) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "分摊金额合计必须等于支出金额");
+        }
+        return shares;
+    }
+
+    private Set<Integer> validateSettlement(SettlementRequest request) {
+        if (request == null || !request.confirmed()) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "请确认已经完成线下转账");
+        }
+        if (request.expectedExpenseIds() == null || request.expectedExpenseIds().isEmpty()) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "请提供待结算的支出编号");
+        }
+        Set<Integer> ids = new HashSet<>();
+        for (Integer id : request.expectedExpenseIds()) {
+            if (id == null || id <= 0 || !ids.add(id)) {
+                throw new ApiException(ErrorCode.INVALID_INPUT, "待结算的支出编号须为不重复的正整数");
+            }
+        }
+        return ids;
+    }
+
+    private void checkBalances(SettlementPreview preview) {
+        // 旧数据中可能有已退出成员的未结账单。即使净额相抵，也须分别核对垫付和分摊。
+        BigDecimal paid = BigDecimal.ZERO;
+        BigDecimal shared = BigDecimal.ZERO;
+        BigDecimal net = BigDecimal.ZERO;
+        for (ExpenseBalanceItem item : preview.balances()) {
+            paid = paid.add(item.getPaidAmount());
+            shared = shared.add(item.getShareAmount());
+            net = net.add(item.getNetAmount());
+        }
+        if (paid.compareTo(preview.unsettledAmount()) != 0
+                || shared.compareTo(preview.unsettledAmount()) != 0 || net.signum() != 0) {
+            throw new ApiException(ErrorCode.CONFLICT, "成员垫付或分摊与待结算金额不一致，请先核对账单和成员");
+        }
+    }
+
+    private void lockTrip(Connection conn, int tripId) throws SQLException {
+        if (!expenseDao.lockTrip(conn, tripId)) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "旅行不存在");
+        }
+    }
+
+    private void checkMember(Connection conn, int tripId, long currentUserId) throws SQLException {
+        if (!expenseDao.isActiveMember(conn, tripId, currentUserId)) {
+            if (!expenseDao.tripExists(conn, tripId)) {
+                throw new ApiException(ErrorCode.NOT_FOUND, "旅行不存在");
+            }
+            throw new ApiException(ErrorCode.FORBIDDEN, "仅旅行成员可以访问账本");
+        }
+    }
+
+    private Expense requireExpense(Connection conn, int expenseId) throws SQLException {
+        Expense expense = expenseDao.findById(conn, expenseId);
+        if (expense == null) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "支出不存在");
+        }
+        return expense;
     }
 
     /* 获取结算预览数据 */
@@ -361,7 +317,9 @@ public class ExpenseService {
                         conn, tripId, settlementId
                 );
 
-        Assert.notNull(settlement, "结算记录不存在");
+        if (settlement == null) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "结算记录不存在");
+        }
 
         //查询本次结算时保存的成员余额快照
         List<ExpenseBalanceItem> balances =

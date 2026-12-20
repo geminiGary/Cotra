@@ -9,6 +9,7 @@ public enum ErrorCode {
     FORBIDDEN(HttpStatus.FORBIDDEN, "没有操作权限"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "资源不存在"),
     CONFLICT(HttpStatus.CONFLICT, "数据冲突或资源已存在"),
+    VISIT_HAS_DEPARTED_NOTES(HttpStatus.CONFLICT, "该到访仍关联已离队成员的游记"),
     USERNAME_TAKEN(HttpStatus.CONFLICT, "用户名已存在"),
     PAYLOAD_TOO_LARGE(HttpStatus.valueOf(413), "上传文件超过大小限制"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "服务器内部错误");

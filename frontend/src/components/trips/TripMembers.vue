@@ -113,7 +113,8 @@ async function confirm() {
       publish(members.value.filter(item => String(item.userId) !== String(member.userId)))
       await loadMembers({ keep: true })
     } else if (status === 403) { confirmVisible.value = false; setWorking(false); ElMessage.error('没有操作权限'); await loadMembers({ keep: true }) }
-    else confirmError.value = status === 400 ? error.response.data?.message || '无法执行此操作' : isLeaving ? '退出失败，请重试' : '移除失败，请重试'
+    else if (status === 400 || status === 409) confirmError.value = error.response.data?.message || '无法执行此操作'
+    else confirmError.value = isLeaving ? '退出失败，请重试' : '移除失败，请重试'
   } finally { if (alive) setWorking(false) }
 }
 watch(() => props.tripId, () => loadMembers(), { immediate: true })

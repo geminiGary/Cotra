@@ -32,15 +32,42 @@ public class ExpenseDao {
             "settlement_id, trip_id, operator_id, total_amount, "
           + "expense_count, settled_at";
 
-    public boolean lockTrip(Connection conn, int tripId)
+    public boolean lockTrip(Connection conn, long tripId)
             throws SQLException {
+        return findTrip(conn, tripId, true);
+    }
 
-        String sql = "SELECT trip_id FROM trips "
-                   + "WHERE trip_id = ? FOR UPDATE";
+    public boolean tripExists(Connection conn, long tripId) throws SQLException {
+        return findTrip(conn, tripId, false);
+    }
 
+    private boolean findTrip(Connection conn, long tripId, boolean forUpdate) throws SQLException {
+        String sql = "SELECT trip_id FROM trips WHERE trip_id = ?" + (forUpdate ? " FOR UPDATE" : "");
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, tripId);
+            ps.setLong(1, tripId);
 
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    /** 已锁定本趟旅行后，按未结账单检查实际垫付或分摊，不能只看净额。 */
+    public boolean hasUnsettledParticipation(Connection conn, long tripId, long userId) throws SQLException {
+        String sql = """
+                SELECT 1
+                FROM expenses e
+                WHERE e.trip_id = ? AND e.settlement_id IS NULL
+                  AND (e.payer_id = ? OR EXISTS (
+                      SELECT 1 FROM expense_shares s
+                      WHERE s.expense_id = e.expense_id AND s.user_id = ?
+                  ))
+                LIMIT 1
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, tripId);
+            ps.setLong(2, userId);
+            ps.setLong(3, userId);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
             }

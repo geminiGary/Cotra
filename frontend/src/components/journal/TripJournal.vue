@@ -13,7 +13,7 @@ const props = defineProps({ trip: Object, members: Array })
 const api = tripJournal(props.trip.tripId)
 const query = useQuery(api.visits, [])
 const visits = query.data
-const { busy, run } = useAction()
+const { busy, run, confirmDelete } = useAction()
 const tab = ref('visits')
 const uploading = ref(false)
 const filter = ref(null)
@@ -47,8 +47,18 @@ async function save() {
   }
 }
 async function remove(visit) {
-  if (await run(() => api.deleteVisit(visit.visitId), '到访已删除',
-    '删除「' + visitLabel(visit) + '」这次到访？如有关联图文，请先移动照片并由作者调整游记归属。')) query.reload()
+  const removed = await run(async () => {
+    try {
+      await api.deleteVisit(visit.visitId)
+    } catch (error) {
+      const { status, data } = error.response || {}
+      if (status !== 409 || data?.code !== 'VISIT_HAS_DEPARTED_NOTES' || !data.message) throw error
+      if (await confirmDelete(data.message, '移回旅行并删除到访')) {
+        await api.deleteVisit(visit.visitId, { detachDepartedNotes: true })
+      }
+    }
+  }, '到访已删除', '删除「' + visitLabel(visit) + '」这次到访？如有关联图文，请先移动照片并由作者调整游记归属。')
+  if (removed) query.reload()
 }
 </script>
 

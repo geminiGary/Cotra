@@ -59,13 +59,18 @@ export function useAction() {
   const failure = useFailure()
   let alive = true
   onBeforeUnmount(() => { alive = false })
+  async function confirmDelete(message, confirmButtonText = '删除') {
+    if (!alive) return false
+    await ElMessageBox.confirm(message, '确认删除', {
+      type: 'warning', confirmButtonText, cancelButtonText: '取消'
+    })
+    return alive
+  }
   async function run(action, message, confirm) {
     if (busy.value) return false
     busy.value = true
     try {
-      if (confirm) await ElMessageBox.confirm(confirm, '确认删除', {
-        type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消'
-      })
+      if (confirm) await confirmDelete(confirm)
       if (!alive) return false
       await action()
       if (alive && message) ElMessage.success(message)
@@ -77,5 +82,5 @@ export function useAction() {
       busy.value = false
     }
   }
-  return { busy, run }
+  return { busy, run, confirmDelete }
 }

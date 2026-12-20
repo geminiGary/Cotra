@@ -33,15 +33,20 @@ public class TripDao {
     }
 
     public Optional<Trip> findById(long tripId) throws SQLException {
+        try (Connection conn = dataSource.getConnection()) {
+            return findById(conn, tripId, false);
+        }
+    }
+
+    public Optional<Trip> findById(Connection conn, long tripId, boolean forUpdate) throws SQLException {
         String sql = """
             SELECT trip_id, creator_id, title, start_time,
                    end_time, description, created_at
             FROM trips
             WHERE trip_id = ?
-            """;
+            """ + (forUpdate ? " FOR UPDATE" : "");
 
-        try (Connection conn = dataSource.getConnection();
-             PreparedStatement statement = conn.prepareStatement(sql)) {
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
 
             statement.setLong(1, tripId);
 
@@ -89,6 +94,7 @@ public class TripDao {
     }
 
     public int update(
+        Connection conn,
         long tripId,
         long creatorId,
         String title,
@@ -106,8 +112,7 @@ public class TripDao {
             AND creator_id = ?
             """;
 
-        try (Connection conn = dataSource.getConnection();
-            PreparedStatement statement = conn.prepareStatement(sql)) {
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
 
             statement.setString(1, title);
             statement.setObject(2, startTime);
@@ -122,15 +127,14 @@ public class TripDao {
         }
     }
 
-    public int delete(long tripId, long creatorId) throws SQLException {
+    public int delete(Connection conn, long tripId, long creatorId) throws SQLException {
         String sql = """
             DELETE FROM trips
             WHERE trip_id = ?
             AND creator_id = ?
             """;
 
-        try (Connection conn = dataSource.getConnection();
-            PreparedStatement statement = conn.prepareStatement(sql)) {
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
 
             statement.setLong(1, tripId);
             statement.setLong(2, creatorId);

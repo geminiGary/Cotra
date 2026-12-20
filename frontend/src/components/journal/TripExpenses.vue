@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useUserStore } from '@/store/user'
 import { memberName, time, useAction, useQuery } from './useJournal'
 import LoadState from './LoadState.vue'
@@ -16,6 +16,11 @@ const ledger = useQuery(async signal => {
     props.api.preview(signal), props.api.expenses(signal), props.api.history(signal)
   ])
   return { preview, expenses, history }
+})
+watch(() => props.members.map(m => m.userId).sort().join(','), () => {
+  confirm.value = false
+  transferred.value = false
+  ledger.reload()
 })
 const detail = useQuery(signal => historyId.value ? props.api.settlement(historyId.value, signal) : null)
 const preview = computed(() => ledger.data.value?.preview)
