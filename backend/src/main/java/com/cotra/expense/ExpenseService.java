@@ -24,6 +24,8 @@ import com.cotra.expense.dto.ExpenseSettlementDto.SettlementDetail;
 import com.cotra.expense.dto.ExpenseSettlementDto.SettlementPreview;
 import com.cotra.expense.dto.ExpenseSettlementDto.SettlementRequest;
 import com.cotra.expense.dto.ExpenseSettlementDto.SettlementSummary;
+import com.cotra.expense.dto.ExpenseTotalsResponse;
+import com.cotra.expense.dto.ExpenseTotalsResponse.MemberTotal;
 
 @Service
 public class ExpenseService {
@@ -102,6 +104,32 @@ public class ExpenseService {
                 throw new ApiException(ErrorCode.CONFLICT, "支出状态已变化，请刷新账本");
             }
         });
+    }
+
+    public ExpenseTotalsResponse totals(long currentUserId, long tripId) throws SQLException {
+        int id = validateId(tripId, "旅行");
+        // 成员、账单总额和每人累计都读取同一份快照，避免并发记账造成金额不符。
+        return transactionRunner.execute(Connection.TRANSACTION_REPEATABLE_READ, true, conn -> {
+            checkMember(conn, id, currentUserId);
+            BigDecimal total = expenseDao.sumTotalAmount(conn, id);
+            BigDecimal paid = BigDecimal.ZERO;
+            BigDecimal shared = BigDecimal.ZERO;
+            List<MemberTotal> members = new ArrayList<>();
+            for (ExpenseDao.MemberAmounts row : expenseDao.findMemberTotals(conn, id)) {
+                paid = paid.add(row.paidAmount());
+                shared = shared.add(row.shareAmount());
+                members.add(new MemberTotal(row.userId(), row.nickname(), row.activeMember(),
+                        money(row.paidAmount()), money(row.shareAmount())));
+            }
+            if (paid.compareTo(total) != 0 || shared.compareTo(total) != 0) {
+                throw new ApiException(ErrorCode.CONFLICT, "累计垫付或分摊与全程支出总额不一致，请核对账单");
+            }
+            return new ExpenseTotalsResponse(id, money(total), members);
+        });
+    }
+
+    private String money(BigDecimal amount) {
+        return amount.setScale(2).toPlainString();
     }
 
     public List<ExpenseBalanceItem> balances(long currentUserId, long tripId) throws SQLException {

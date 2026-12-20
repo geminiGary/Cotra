@@ -2,33 +2,34 @@
 
 ## 数据库初始化
 
-数据库脚本需要手动执行，`mvn spring-boot:run` 不会自动运行 `backend/database` 中的 SQL 文件。
+使用 MySQL 8 和 UTF-8。数据库脚本需要手动执行，`mvn spring-boot:run` 不会自动运行 `backend/database` 中的 SQL 文件。
 
-### 使用 MySQL Workbench
+**已有数据的库不要重跑 `schema.sql`，脚本开头会删表。** 已具备当前费用表结构的环境只需按下方“安装或更新累计支出过程”操作。更早版本先核对[迁移说明](docs/开发进度.md)并备份。
 
-1. 连接后端使用的 MySQL 服务，打开并执行 `backend/database/init.sql`，创建 `cotra` 数据库。
-2. 刷新 Schemas 列表，双击 `cotra` 将其设为默认数据库。
-3. 仅在首次初始化或明确需要清空重建时，执行 `backend/database/schema.sql`，创建表结构。
-4. 需要测试账号时，执行完整的 `backend/database/seed.sql`，包括最后的 `COMMIT`。
+### 全新空库
 
-如果数据库和表已经存在，只导入 `seed.sql` 即可。`schema.sql` 开头会删除现有表，不能为了导入种子数据再次执行它。
+在 MySQL Workbench 中按下面顺序打开并完整执行各文件。运行 `init.sql` 后刷新 Schemas，选择 `cotra` 为默认库并确认是空库，再执行其余文件。也可以从仓库根目录启动 MySQL 命令行客户端，在 `mysql>` 中逐条执行以下命令。
 
-### 使用 MySQL 命令行
-
-在安装了 `mysql` 客户端的终端中，从项目根目录执行以下命令。下面的输入重定向适用于 Bash/WSL 或 Windows cmd，不适用于直接粘贴到 PowerShell。`root` 应替换为实际的 MySQL 用户名，每条命令都会提示输入数据库密码。
-
-以下三条适用于新环境或明确清空重建；数据库和表已存在时，只执行第三条导入种子数据。
-
-```bash
-mysql -h 127.0.0.1 -P 3306 -u root -p --default-character-set=utf8mb4 < backend/database/init.sql
-mysql -h 127.0.0.1 -P 3306 -u root -p --default-character-set=utf8mb4 cotra < backend/database/schema.sql
-mysql -h 127.0.0.1 -P 3306 -u root -p --default-character-set=utf8mb4 cotra < backend/database/trigger.sql
-mysql -h 127.0.0.1 -P 3306 -u root -p --default-character-set=utf8mb4 cotra < backend/database/view.sql
+```sql
+SOURCE backend/database/init.sql
+USE cotra;
+SHOW TABLES;
+SOURCE backend/database/schema.sql
+SOURCE backend/database/trigger.sql
+SOURCE backend/database/view.sql
+SOURCE backend/database/procedure.sql
+SOURCE backend/database/regions.sql
 ```
 
-### 什么时候需要重新执行
+初始化后应有 12 张业务表、触发器 `trip_trigger`、视图 `user_trip_overview`、过程 `sp_trip_expense_totals` 和 421 条地区记录。测试账号可通过注册页面创建。
 
-- 新环境：先执行 `init.sql`，再执行 `schema.sql`
+### 安装或更新累计支出过程
 
-- 表结构发生变化且需要保留数据：编写有针对性的迁移 SQL；不要直接重跑 `schema.sql`。
-- 明确需要清空重建数据库：备份需要保留的数据后执行 `schema.sql`
+1. 已有库用具备例程管理权限的账号执行 [procedure.sql](backend/database/procedure.sql)。脚本在 `cotra` 库中重建同名过程，不修改表或账单。新库在上一步已执行过，无需重复安装。
+2. 过程使用 `SQL SECURITY INVOKER`。应用账号需要读取 `users`、`trip_members`、`expenses` 和 `expense_shares` 的权限。每次重建后核对过程的 `EXECUTE` 授权。若缺少该权限，管理员可将示例中的用户名和主机替换为实际应用账号后执行。
+
+```sql
+GRANT EXECUTE ON PROCEDURE cotra.sp_trip_expense_totals TO 'app_user'@'localhost';
+```
+
+3. 使用应用账号执行 `CALL cotra.sp_trip_expense_totals(1);`，将 1 替换为实际旅行编号。用该旅行的成员账号打开“费用分摊”，核对每人的累计分摊和累计垫付。两列各自的合计应等于全程支出，结算后累计值保持不变。过程缺失或权限不足时，累计统计区可单独重试，原账本和结算仍可使用。

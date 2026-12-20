@@ -31,6 +31,7 @@ export function tripJournal(tripId) {
       : request.post(base + '/notes', data, quiet),
     deleteNote: id => request.delete(base + '/notes/' + id, quiet),
     expenses: signal => read(base + '/expenses', signal),
+    expenseTotals: signal => read(base + '/expense-totals', signal),
     addExpense: data => request.post('/expenses', { ...data, tripId }, quiet),
     deleteExpense: id => request.delete('/expenses/' + id, quiet),
     preview: signal => read(settlements + '/preview', signal),

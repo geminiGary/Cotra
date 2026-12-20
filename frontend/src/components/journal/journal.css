@@ -66,6 +66,29 @@
 .journal .el-overlay { overflow-wrap: anywhere; }
 .jr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%,240px),1fr)); gap: 18px; margin: 22px 0; }
 .jr-balance { display: grid; align-content: start; gap: 8px; padding: 12px; background: white; border-radius: 8px; box-shadow: 0 3px 12px #20254012; }
+.jr-totals-amount { color: var(--blue); font-variant-numeric: tabular-nums; }
+.jr-expense-totals { margin-bottom: 30px; }
+.jr-expense-totals .jr-warning { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.jr-totals-table {
+  width: 100%; margin-top: 16px; table-layout: fixed;
+  border-spacing: 0; border: 1px solid #e0dacc; border-radius: 10px; overflow: hidden;
+  background: #fffefb; font-variant-numeric: tabular-nums;
+}
+.jr-totals-table :is(th,td) { text-align: right; padding: 13px clamp(12px,2vw,24px); }
+.jr-totals-table th:first-child { text-align: left; }
+.jr-totals-table thead th { font-size: 15px; color: #455371; background: #f2ecdd; }
+.jr-totals-table thead th:first-child { width: 40%; }
+.jr-totals-table tbody tr + tr > * { border-top: 1px dashed #e0dacc; }
+.jr-totals-table tfoot { background: #edf3ff; font-weight: 700; }
+.jr-totals-table tfoot > tr > * { border-top: 2px solid #cbd8f7; }
+.jr-totals-share { font-weight: 700; color: var(--blue); }
+.jr-totals-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.jr-totals-id { color: #59647b; font-size: 14px; font-weight: 400; }
+.jr-totals-me, .jr-totals-active, .jr-totals-left { padding: 1px 7px; border-radius: 5px; font-size: 13px; }
+.jr-totals-me { color: #063ead; background: #e5eeff; }
+.jr-totals-active, .jr-totals-left { margin-left: auto; }
+.jr-totals-active { color: #1e6054; background: #eaf5ef; }
+.jr-totals-left { color: #5c5042; background: #f0ebe0; }
 .jr-album-bar { margin-bottom: 14px; }
 .jr-album-target { color: #455371; font-size: 15px; }
 .jr-album-target label { white-space: nowrap; }
@@ -132,6 +155,16 @@
   .journal .jr-tabs button { font-size: 16px; padding: 6px 0; }
   .jr-tools label, .jr-tools select, .jr-tools input:not([type=checkbox]) { width: 100%; }
   .jr-tools label { grid-template-columns: minmax(0,1fr); }
+  .jr-totals-table { display: block; border: 0; background: transparent; }
+  .jr-totals-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .jr-totals-table :is(tbody,tfoot) { display: grid; gap: 10px; }
+  .jr-totals-table tfoot { background: transparent; margin-top: 10px; }
+  .jr-totals-table tr { display: grid; gap: 6px; padding: 12px 14px; background: #fffefb; border: 1px solid #e0dacc; border-radius: 8px; }
+  .jr-totals-table tfoot tr { background: #edf3ff; border-color: #cbd8f7; }
+  .jr-totals-table :is(th,td) { padding: 0; }
+  .jr-totals-table tbody tr + tr > *, .jr-totals-table tfoot > tr > * { border: 0; }
+  .jr-totals-table td { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 8px; }
+  .jr-totals-table td::before { content: attr(data-label); text-align: left; color: #455371; font-size: 15px; font-weight: 400; }
   .jr-stats { grid-template-columns: repeat(3,1fr); gap: 12px; font-size: 14px; }
   .jr-stop { padding-left: 22px; }
   .jr-stop::before { width: 8px; height: 8px; }

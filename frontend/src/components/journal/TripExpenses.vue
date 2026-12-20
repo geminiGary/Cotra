@@ -17,11 +17,15 @@ const ledger = useQuery(async signal => {
   ])
   return { preview, expenses, history }
 })
-watch(() => props.members.map(m => m.userId).sort().join(','), () => {
+const totals = useQuery(signal => props.api.expenseTotals(signal))
+const summary = totals.data
+function refreshLedger() {
   confirm.value = false
   transferred.value = false
   ledger.reload()
-})
+  totals.reload()
+}
+watch(() => props.members.map(m => m.userId).sort().join(','), refreshLedger)
 const detail = useQuery(signal => historyId.value ? props.api.settlement(historyId.value, signal) : null)
 const preview = computed(() => ledger.data.value?.preview)
 const balance = computed(() => detail.data.value || preview.value)
@@ -66,30 +70,67 @@ async function save() {
   }
   if (await run(() => props.api.addExpense(data), '支出已记录')) {
     draft.value = null
-    ledger.reload()
+    refreshLedger()
   }
 }
 async function remove(item) {
   if (await run(() => props.api.deleteExpense(item.expenseId), '支出已删除',
-    '删除「' + item.reason + '」' + money(item.amount) + ' 的支出记录？')) ledger.reload()
+    '删除「' + item.reason + '」' + money(item.amount) + ' 的支出记录？')) refreshLedger()
 }
 async function settle() {
   if (!transferred.value || busy.value) return
   await run(() => props.api.settle(preview.value.unsettledExpenseIds), '已完成结算')
-  confirm.value = false
-  ledger.reload()
+  refreshLedger()
 }
 </script>
 
 <template>
-  <LoadState :query="ledger">
-    <div class="jr-row">
-      <h2>累计支出 {{ money(preview.totalAmount) }}</h2>
-      <div class="jr-actions">
-        <button @click="historyId = null; ledger.reload()">刷新账本</button>
-        <button class="primary" :disabled="!members.length || !!historyId" @click="create">＋ 记一笔</button>
-      </div>
+  <div class="jr-row">
+    <h2 v-if="historyId">历史结算 #{{ historyId }}</h2>
+    <h2 v-else>
+      全程支出
+      <span v-if="summary" class="jr-totals-amount">¥{{ summary.totalAmount }}</span>
+      <span v-else-if="totals.error.value && preview">{{ money(preview.totalAmount) }}</span>
+    </h2>
+    <div class="jr-actions">
+      <button :disabled="busy || ledger.loading.value" @click="historyId = null; refreshLedger()">刷新账本</button>
+      <button class="primary" :disabled="busy || !ledger.data.value || !members.length || !!historyId" @click="create">＋ 记一笔</button>
     </div>
+  </div>
+  <section v-if="!historyId" class="jr-expense-totals" aria-label="成员累计支出">
+    <h3>成员累计支出</h3>
+    <LoadState :query="totals">
+      <small>分摊是每人承担的费用，垫付是每人先行支付的金额。两列均包含已结算和待结算的账单。</small>
+      <table class="jr-totals-table" aria-label="全程累计分摊和垫付">
+        <thead>
+          <tr><th scope="col">成员</th><th scope="col">累计分摊</th><th scope="col">累计垫付</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="m in summary.members" :key="m.userId">
+            <th scope="row">
+              <div class="jr-totals-name">
+                <span>{{ m.nickname || '用户' }}</span>
+                <span class="jr-totals-id">#{{ m.userId }}</span>
+                <span v-if="m.userId === user.userId" class="jr-totals-me">我</span>
+                <span v-if="m.activeMember" class="jr-totals-active">同行中</span>
+                <span v-else class="jr-totals-left">已离队</span>
+              </div>
+            </th>
+            <td class="jr-totals-share" data-label="累计分摊">¥{{ m.shareAmount }}</td>
+            <td class="jr-totals-paid" data-label="累计垫付">¥{{ m.paidAmount }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">合计</th>
+            <td class="jr-totals-share" data-label="累计分摊">¥{{ summary.totalAmount }}</td>
+            <td class="jr-totals-paid" data-label="累计垫付">¥{{ summary.totalAmount }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </LoadState>
+  </section>
+  <LoadState :query="ledger">
     <div class="jr-actions jr-tools">
       <select v-model="historyId" aria-label="结算记录">
         <option :value="null">当前余额与全部支出</option>
@@ -104,6 +145,7 @@ async function settle() {
     </div>
     <LoadState :query="detail">
       <p v-if="historyId">结算人　{{ name(balance.settlement.operatorId) }}　结算金额 {{ money(balance.settlement.totalAmount) }}</p>
+      <h3>{{ historyId ? '本次结算前的余额' : '当前待结算余额' }}</h3>
       <div class="jr-grid">
         <div v-for="b in balance.balances" :key="b.userId" class="jr-balance">
           {{ name(b.userId) }}
@@ -111,6 +153,7 @@ async function settle() {
           <small>垫付 {{ money(b.paidAmount) }} · 分摊 {{ money(b.shareAmount) }}</small>
         </div>
       </div>
+      <h3>{{ historyId ? '本次结算的支出' : '全部支出明细' }}</h3>
       <p v-if="!expenses.length" class="jr-hint">还没有支出记录。</p>
       <article v-for="e in expenses" :key="e.expenseId" class="jr-item">
         <small>{{ time(e.expenseTime) }}　{{ e.location }}　{{ e.settlementId ? '已结算 #' + e.settlementId : '待结算' }}</small>
@@ -144,7 +187,7 @@ async function settle() {
   <el-dialog v-model="confirm" title="结算预览" :close-on-click-modal="false" :before-close="done => { if (!busy) done() }">
     <div v-if="preview" class="jr-form">
       <strong>共 {{ preview.unsettledExpenseCount }} 笔 · {{ money(preview.unsettledAmount) }}</strong>
-      <div v-for="b in preview.balances" :key="b.userId">{{ name(b.userId) }}　{{ b.netAmount >= 0 ? '应收' : '应付' }} {{ money(Math.abs(b.netAmount)) }}</div>
+      <div v-for="b in preview.balances" :key="b.userId">{{ name(b.userId) }}　{{ b.netAmount > 0 ? '应收' : b.netAmount < 0 ? '应付' : '已平账' }} {{ money(Math.abs(b.netAmount)) }}</div>
       <p>结算只记录结果，不会发起转账。结算后无法删除这些支出。</p>
       <label><input v-model="transferred" type="checkbox" /> 已确认所有同伴完成线下转账</label>
       <button class="primary" :disabled="!transferred || busy" @click="settle">确认结算</button>

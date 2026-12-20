@@ -20,6 +20,7 @@ import com.cotra.expense.dto.ExpenseSettlementDto.SettlementDetail;
 import com.cotra.expense.dto.ExpenseSettlementDto.SettlementPreview;
 import com.cotra.expense.dto.ExpenseSettlementDto.SettlementRequest;
 import com.cotra.expense.dto.ExpenseSettlementDto.SettlementSummary;
+import com.cotra.expense.dto.ExpenseTotalsResponse;
 
 @RestController
 public class ExpenseController {
@@ -57,6 +58,13 @@ public class ExpenseController {
             @PathVariable("expenseId") int expenseId) throws SQLException {
         expenseService.delete(currentUserId, expenseId);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/api/trips/{tripId}/expense-totals")
+    public ResponseEntity<ExpenseTotalsResponse> totals(
+            @LoginUser long currentUserId,
+            @PathVariable("tripId") long tripId) throws SQLException {
+        return ResponseEntity.ok(expenseService.totals(currentUserId, tripId));
     }
 
     @GetMapping("/api/trips/{tripId}/expense-balances")

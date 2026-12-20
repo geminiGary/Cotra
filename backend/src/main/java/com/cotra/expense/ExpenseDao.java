@@ -1,6 +1,7 @@
 package com.cotra.expense;
 
 import java.math.BigDecimal;
+import java.sql.CallableStatement;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -337,6 +338,40 @@ public class ExpenseDao {
                 rs.next();
                 return rs.getBigDecimal("total_amount");
             }
+        }
+    }
+
+    public record MemberAmounts(long userId, String nickname, boolean activeMember,
+                                BigDecimal paidAmount, BigDecimal shareAmount) {
+    }
+
+    public List<MemberAmounts> findMemberTotals(Connection conn, int tripId) throws SQLException {
+        try (CallableStatement call = conn.prepareCall("{call sp_trip_expense_totals(?)}")) {
+            call.setInt(1, tripId);
+            List<MemberAmounts> rows = null;
+            // CALL 除了唯一的汇总结果集，还可能返回更新计数。读完全部结果后再复用连接。
+            boolean hasRows = call.execute();
+            while (hasRows || call.getUpdateCount() != -1) {
+                if (hasRows) {
+                    if (rows != null) {
+                        throw new SQLException("全程支出汇总过程返回了多个结果集");
+                    }
+                    rows = new ArrayList<>();
+                    try (ResultSet rs = call.getResultSet()) {
+                        while (rs.next()) {
+                            rows.add(new MemberAmounts(
+                                    rs.getLong("user_id"), rs.getString("nickname"),
+                                    rs.getBoolean("active_member"), rs.getBigDecimal("paid_amount"),
+                                    rs.getBigDecimal("share_amount")));
+                        }
+                    }
+                }
+                hasRows = call.getMoreResults();
+            }
+            if (rows == null) {
+                throw new SQLException("全程支出汇总过程没有返回结果集");
+            }
+            return rows;
         }
     }
 
