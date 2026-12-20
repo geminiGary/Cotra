@@ -60,6 +60,7 @@ async function onLogout() {
         <nav class="account-nav" aria-label="主导航">
           <router-link class="account-nav__trips" :class="{ 'is-active': ['trips', 'trip-detail', 'trip-edit'].includes(route.name) }" to="/trips">我的旅行</router-link>
           <router-link v-if="isTripPage" class="account-nav__create" to="/trip-create" active-class="is-active">新建旅行</router-link>
+          <router-link to="/profile" active-class="is-active">我的足迹</router-link>
         </nav>
         <div class="account-header__user">
           <span class="account-header__name" :title="userStore.displayName">{{ userStore.displayName }}</span>
@@ -253,7 +254,7 @@ async function onLogout() {
   .account-layout--trips .account-header__brand { height: 46px; margin-top: 20px; }
   .account-layout--trips .account-header__travel-brand { --brand-scale: .71875; }
   .account-layout--trips .account-header__logout { width: 96px; height: 38px; margin-top: 24px; font-size: 15px; line-height: 24px; }
-  .account-layout--trips .account-nav { display: grid; grid-template-columns: repeat(2, max-content); gap: 18px; height: 42px; margin: 14px 0 0; }
+  .account-layout--trips .account-nav { display: grid; grid-template-columns: repeat(3, max-content); gap: 18px; height: 42px; margin: 14px 0 0; }
   .account-layout--trips .account-nav a { width: auto; height: 42px; margin: 0; font-size: 18px; line-height: 28px; }
   .account-layout--trips .account-nav .is-active::after { top: 36px; width: 76px; height: 4px; }
 }
@@ -264,7 +265,17 @@ async function onLogout() {
   .account-layout--trips .account-header__user { gap: 12px; }
   .account-layout--trips .account-header__avatar { margin-top: 23px; }
   .account-layout--trips .account-header__avatar img { width: 40px; height: 40px; }
-  .account-layout--trips .account-nav { gap: 32px; }
+  .account-layout--trips .account-nav { gap: min(6vw, 32px); }
+}
+@media (min-width: 651px) and (max-width: 980px) {
+  .account-layout--trips .account-nav { margin-left: 16px; gap: 14px; }
+  .account-layout--trips .account-nav a { width: auto; font-size: 18px; }
+  .account-layout--trips .account-nav .is-active::after { width: 72px; }
+  .account-layout--trips .account-header__user { gap: 12px; }
+  .account-layout--trips .account-header__logout { width: 88px; font-size: 16px; }
+  .account-layout--trips .account-header__travel-brand { --brand-scale: .75; }
+  .account-nav { gap: 12px; margin-left: 16px; }
+  .account-header__user { gap: 10px; }
 }
 @media (max-width: 370px) {
   .account-layout--trips .account-header__travel-brand { --brand-scale: .625; }

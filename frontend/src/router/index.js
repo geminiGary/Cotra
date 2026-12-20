@@ -20,7 +20,14 @@ const routes = [
   { path: '/:pathMatch(.*)*', redirect: '/trips' }
 ]
 
-const router = createRouter({ history: createWebHistory(), routes })
+const router = createRouter({
+  history: createWebHistory(),
+  routes,
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition
+    if (to.path !== from.path) return { top: 0 }
+  }
+})
 
 router.beforeEach(async (to) => {
   const userStore = useUserStore()

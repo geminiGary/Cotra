@@ -1,0 +1,88 @@
+.journal {
+  --ink: #0e1a42;
+  --blue: #0043e0;
+  margin: 40px auto;
+  padding: clamp(20px, 3.5vw, 48px);
+  background: #fffdf7 url('@/assets/trips/figma/card-paper.png') top center / 100% auto repeat-y;
+  border: 1px solid #e8e1d3;
+  border-radius: 12px;
+  box-shadow: 0 5px 16px #3329140c;
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.6;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.journal :is(h2,h3,p) { margin: 0 0 12px; }
+.journal h2 { font-size: clamp(22px, 2.3vw, 32px); }
+.journal h3 { font-size: clamp(20px, 2vw, 26px); margin: 4px 0; }
+.journal small { display: block; color: #59647b; font-size: 15px; font-weight: 400; }
+.journal a { color: var(--blue); font-weight: 700; text-underline-offset: 4px; }
+.journal :is(input,select,textarea,button):where(:not([class^="el-"])) {
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #b1b6bf;
+  border-radius: 7px;
+  background: #fffefb;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  padding: 8px 12px;
+}
+.journal input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--blue); flex: none; }
+.journal label { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.journal :is(select,summary,button,input[type=checkbox]) { cursor: pointer; }
+.journal button:where(:not([class^="el-"])) { min-height: 42px; padding-inline: 16px; font-weight: 700; color: var(--blue); border-color: #b1c0df; }
+.journal button.primary { color: white; background: var(--blue); border-color: var(--blue); box-shadow: 3px 3px 0 #ffbd0a; }
+.journal button.danger, .journal .jr-warning { color: #a32d20; border-color: #dbb1a7; }
+.journal button:enabled:hover { filter: brightness(.93); }
+.journal button:disabled { cursor: default; opacity: .52; }
+.journal :focus-visible { outline: 3px solid #0043e064; outline-offset: 2px; }
+.jr-tabs { display: flex; gap: clamp(14px,3vw,48px); border-bottom: 2px solid #dfdacf; margin-bottom: 26px; }
+.journal .jr-tabs button { border: none; border-bottom: 5px solid transparent; border-radius: 0; padding: 8px 0 12px; background: transparent; color: #505d76; font-size: clamp(18px,2vw,25px); }
+.journal .jr-tabs button[aria-pressed=true] { border-color: #ffbd0a; color: var(--ink); }
+.jr-actions, .jr-row, .jr-stop { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.jr-row, .jr-stop { justify-content: space-between; }
+.jr-row { margin-bottom: 20px; }
+.jr-actions > *, .jr-row > *, .jr-stop > * { min-width: 0; max-width: 100%; }
+.jr-actions select { width: fit-content; max-width: min(100%, 320px); }
+.jr-tools { margin-block: 16px 24px; padding: 16px; border-radius: 8px; background: #f2ecdd; align-items: end; }
+.jr-tools label:has(select, input[type=date]) { display: grid; gap: 4px; font-size: 14px; color: #455371; }
+.jr-tools label:has(input[type=checkbox]) { min-height: 42px; }
+.jr-item { padding: 22px 0; border-top: 1px dashed #c4bcac; }
+.jr-item details { margin-bottom: 12px; }
+.jr-stop { position: relative; padding-left: 32px; }
+.jr-stop small span { display: inline-block; }
+.jr-stop::before { content: ''; position: absolute; left: 0; top: 30px; width: 12px; height: 12px; border-radius: 50%; border: 3px solid var(--blue); background: #ffbd0a; }
+.journal .jr-hint { padding: 30px 12px; text-align: center; color: #59647b; }
+.journal .jr-text { white-space: pre-wrap; line-height: 1.95; font-weight: 400; margin-block: 14px 20px; }
+.jr-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; color: var(--ink); font-size: 16px; }
+.jr-form > label:not(:has(input[type=checkbox])) { display: grid; grid-template-columns: minmax(0,1fr); }
+.jr-form textarea { resize: vertical; }
+.journal .el-dialog { width: min(92vw, 580px); max-height: 88svh; margin: 6svh auto; padding: clamp(18px,3vw,32px); border-radius: 12px; overflow: auto; background: #fffdf7; }
+.journal .el-dialog__title { color: var(--ink); font-size: 24px; font-weight: 700; }
+.journal .el-dialog__header { padding-right: 28px; }
+.journal .el-dialog__body { color: var(--ink); font-size: 16px; }
+.journal .el-overlay { overflow-wrap: anywhere; }
+.jr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%,240px),1fr)); gap: 18px; margin: 22px 0; }
+.jr-photo, .jr-balance { display: grid; align-content: start; gap: 8px; padding: 12px; background: white; border-radius: 8px; box-shadow: 0 3px 12px #20254012; }
+.jr-photo { grid-template-columns: minmax(0,1fr); }
+.jr-photo.chosen { outline: 3px solid var(--blue); }
+.jr-photo .el-image { width: 100%; aspect-ratio: 4/3; background: #f2ecdd; border-radius: 4px; }
+.jr-balance strong { color: var(--blue); font-size: 22px; }
+.jr-stats { display: grid; grid-template-columns: repeat(6,1fr); text-align: center; margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px dashed #c4bcac; }
+.jr-stats strong { display: block; font-size: clamp(26px,3.2vw,42px); color: var(--blue); }
+@media(max-width:700px) {
+  .journal { margin-block: 28px; padding: 16px; font-size: 16px; }
+  .jr-tabs { display: grid; grid-template-columns: repeat(2,1fr); gap: 6px; }
+  .journal .jr-tabs button { font-size: 16px; padding: 6px 0; }
+  .jr-tools label, .jr-tools select, .jr-tools input:not([type=checkbox]) { width: 100%; }
+  .jr-tools label { grid-template-columns: minmax(0,1fr); }
+  .jr-stats { grid-template-columns: repeat(3,1fr); gap: 12px; font-size: 14px; }
+  .jr-stop { padding-left: 22px; }
+  .jr-stop::before { width: 8px; height: 8px; }
+  .journal button:where(:not([class^="el-"])) { padding-inline: 10px; }
+  .jr-stop .jr-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; }
+  .journal .jr-stop button { padding-inline: 3px; }
+  .jr-actions { gap: 8px; }
+}

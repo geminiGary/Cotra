@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
+import TravelOverview from '@/components/journal/TravelOverview.vue'
 import avatar from '@/assets/profile/figma/avatar-profile.png'
 import userPaper from '@/assets/profile/figma/paper-user.png'
 import editorPaper from '@/assets/profile/figma/paper-editor.png'
@@ -65,10 +66,13 @@ async function saveNickname() {
 <template>
   <section class="profile-page" aria-labelledby="profile-title">
     <div class="profile-heading">
-      <h1 id="profile-title">我的账号</h1>
+      <h1 id="profile-title">我的足迹</h1>
       <div class="profile-heading__underline" aria-hidden="true"></div>
+      <a class="account-link" href="#account-settings">我的账号与昵称设置 ↓</a>
     </div>
 
+    <div class="profile-overview"><TravelOverview /></div>
+    <h2 id="account-settings" class="profile-heading" tabindex="-1">我的账号</h2>
     <div class="profile-panels">
       <section class="profile-card user-card" aria-label="用户信息">
         <img class="profile-card__paper" :src="userPaper" width="436" height="554" alt="" aria-hidden="true" />
@@ -114,7 +118,10 @@ async function saveNickname() {
 
 <style scoped>
 .profile-page { padding-top: 53px; }
+.profile-overview { width: min(1240px, calc(100% - 40px)); margin: 0 auto; }
+.profile-page .profile-panels { margin-top: 28px; }
 .profile-heading { text-align: center; }
+.account-link { display: inline-block; margin-top: 18px; color: var(--cotra-color-blue); text-underline-offset: 4px; }
 .profile-heading h1 { margin: 0; font-size: 60px; line-height: 72px; font-weight: 700; }
 .profile-heading__underline { width: 250px; height: 6px; margin: 9px auto 0; transform: translateX(1px); background: var(--cotra-color-yellow); }
 .profile-panels { display: grid; grid-template-columns: 436fr 766fr; gap: 38px; width: calc(100% - 96px); max-width: 1240px; margin: 86px auto 0; }

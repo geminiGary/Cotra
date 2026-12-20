@@ -6,6 +6,7 @@ import { deleteTrip, getTrip } from '@/api/trip'
 import CollageButton from '@/components/auth/CollageButton.vue'
 import TripDeleteDialog from '@/components/trips/TripDeleteDialog.vue'
 import TripMembers from '@/components/trips/TripMembers.vue'
+import TripJournal from '@/components/journal/TripJournal.vue'
 import { validateTripId } from '@/utils/trip'
 import { useUserStore } from '@/store/user'
 import cardPaper from '@/assets/trips/figma/card-paper.png'
@@ -187,6 +188,7 @@ onBeforeUnmount(() => { alive = false; activeRequest?.abort() })
         <button class="trip-card__delete" type="button" @click="openDelete">删除旅行</button>
       </div>
     </article>
+    <TripJournal v-if="trip" :trip="trip" :members="members" />
     <TripMembers v-if="trip" :trip-id="trip.tripId" @loaded="members = $event" @busy="membersBusy = $event" @session-expired="expireSession" @access-lost="membersAccessLost" @left="leftTrip" />
     <TripDeleteDialog v-model="deleteVisible" :title="trip?.title || ''" :loading="deleting" :error="deleteError" @confirm="confirmDelete" />
   </section>
