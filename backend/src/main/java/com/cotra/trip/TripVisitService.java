@@ -2,6 +2,7 @@ package com.cotra.trip;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -13,6 +14,7 @@ import com.cotra.common.TransactionRunner;
 import com.cotra.location.LocationDao;
 import com.cotra.trip.dto.TripVisitRequest;
 import com.cotra.trip.dto.TripVisitResponse;
+import com.cotra.trip.dto.VisitTimelineResponse;
 
 @Service
 public class TripVisitService {
@@ -32,6 +34,22 @@ public class TripVisitService {
     public List<TripVisitResponse> listVisits(long tripId, long currentUserId) throws SQLException {
         tripService.requireMember(tripId, currentUserId);
         return tripVisitDao.listByTripId(tripId, currentUserId);
+    }
+
+    public List<VisitTimelineResponse> listTimeline(long currentUserId, LocalDate startDate,
+            LocalDate endDate, Integer regionId) throws SQLException {
+        if (currentUserId <= 0) {
+            throw new ApiException(ErrorCode.UNAUTHENTICATED);
+        }
+        validateTimelineDate(startDate);
+        validateTimelineDate(endDate);
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "查询开始日期不能晚于结束日期");
+        }
+        if (regionId != null && regionId <= 0) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "地区编号必须为正数");
+        }
+        return tripVisitDao.listTimeline(currentUserId, startDate, endDate, regionId);
     }
 
     public TripVisitResponse create(long tripId, long currentUserId, TripVisitRequest body) throws SQLException {
@@ -104,6 +122,12 @@ public class TripVisitService {
         }
         if (!tripVisitDao.isActiveMember(conn, tripId, currentUserId)) {
             throw new ApiException(ErrorCode.FORBIDDEN, "没有权限操作这趟旅行");
+        }
+    }
+
+    private void validateTimelineDate(LocalDate date) {
+        if (date != null && (date.getYear() < 1000 || date.getYear() > 9999)) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "日期年份须在 1000 至 9999 之间");
         }
     }
 
