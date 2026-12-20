@@ -16,6 +16,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class PhotoDao {
 
+    private static final String PHOTO_ORDER =
+            " ORDER BY p.display_order ASC, p.uploaded_at DESC, p.photo_id DESC";
+
     private static final String PHOTO_SELECT = """
             SELECT
                 p.photo_id,
@@ -108,11 +111,17 @@ public class PhotoDao {
     }
 
     public int insert(Connection conn, int tripId, Integer visitId, String filePath) throws SQLException {
-        String sql = "INSERT INTO photos (trip_id, visit_id, file_path) VALUES (?, ?, ?)";
+        // 上传和排序都已锁定同一趟旅行。首次排序前保留 0，手动排序后接在最大序号之后。
+        String sql = """
+                INSERT INTO photos (trip_id, visit_id, file_path, display_order)
+                SELECT ?, ?, ?, CASE WHEN MAX(display_order) > 0 THEN MAX(display_order) + 1 ELSE 0 END
+                FROM photos WHERE trip_id = ?
+                """;
         try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, tripId);
             ps.setObject(2, visitId, Types.INTEGER);
             ps.setString(3, filePath);
+            ps.setInt(4, tripId);
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) {
@@ -150,7 +159,7 @@ public class PhotoDao {
         } else if (locationId != null) {
             sql += " AND v.location_id = ?";
         }
-        sql += " ORDER BY p.uploaded_at DESC, p.photo_id DESC";
+        sql += PHOTO_ORDER;
 
         List<Photo> photos = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -174,13 +183,8 @@ public class PhotoDao {
             return new ArrayList<>();
         }
 
-        String sql = PHOTO_SELECT + """
-                WHERE p.trip_id = ?
-                  AND p.photo_id IN (
-                """ + placeholders(photoIds.size()) + """
-                )
-                ORDER BY p.uploaded_at DESC, p.photo_id DESC
-                """;
+        String sql = PHOTO_SELECT + "WHERE p.trip_id = ? AND p.photo_id IN ("
+                + placeholders(photoIds.size()) + ")" + PHOTO_ORDER;
 
         List<Photo> photos = new ArrayList<>();
 
@@ -199,6 +203,34 @@ public class PhotoDao {
         }
 
         return photos;
+    }
+
+    public List<Integer> listOrderedIds(Connection conn, int tripId) throws SQLException {
+        String sql = "SELECT p.photo_id FROM photos p WHERE p.trip_id = ?" + PHOTO_ORDER + " FOR UPDATE";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, tripId);
+            List<Integer> ids = new ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    ids.add(rs.getInt("photo_id"));
+                }
+            }
+            return ids;
+        }
+    }
+
+    public void updateOrder(Connection conn, int tripId, List<Integer> photoIds) throws SQLException {
+        String sql = "UPDATE photos SET display_order = ? WHERE trip_id = ? AND photo_id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            int order = 1;
+            for (int photoId : photoIds) {
+                ps.setInt(1, order++);
+                ps.setInt(2, tripId);
+                ps.setInt(3, photoId);
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
     }
 
     public void movePhotos(Connection conn, int tripId, List<Integer> photoIds, Integer visitId)

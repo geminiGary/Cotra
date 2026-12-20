@@ -15,7 +15,7 @@ const query = useQuery(api.visits, [])
 const visits = query.data
 const { busy, run, confirmDelete } = useAction()
 const tab = ref('visits')
-const uploading = ref(false)
+const albumLocked = ref(false)
 const filter = ref(null)
 const draft = ref(null)
 const start = props.trip.startTime.slice(0, 10)
@@ -65,7 +65,7 @@ async function remove(visit) {
 <template>
   <section class="journal" aria-label="旅行记录">
     <nav class="jr-tabs" aria-label="旅行内容">
-      <button v-for="(label, key) in tabs" :key="key" :aria-pressed="tab === key" :disabled="uploading" @click="show(key)">{{ label }}</button>
+      <button v-for="(label, key) in tabs" :key="key" :aria-pressed="tab === key" :disabled="albumLocked" @click="show(key)">{{ label }}</button>
     </nav>
     <TripExpenses v-if="tab === 'expenses'" :api="api" :trip="trip" :members="members" />
     <LoadState v-else :query="query">
@@ -88,7 +88,7 @@ async function remove(visit) {
           </div>
         </article>
       </template>
-      <TripPhotos v-else-if="tab === 'photos'" :api="api" :visits="visits" :initial="filter" @uploading="uploading = $event" />
+      <TripPhotos v-else-if="tab === 'photos'" :api="api" :visits="visits" :initial="filter" @locked="albumLocked = $event" />
       <TripNotes v-else :api="api" :visits="visits" :members="members" :initial="filter" />
     </LoadState>
     <el-dialog :model-value="!!draft" :title="draft?.id ? '编辑到访' : '添加到访'" :before-close="() => { if (!busy) draft = null }" :close-on-click-modal="false">

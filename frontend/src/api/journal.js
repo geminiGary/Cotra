@@ -13,6 +13,8 @@ export function tripJournal(tripId) {
       : request.post(base + '/visits', data, quiet),
     deleteVisit: (id, params) => request.delete(base + '/visits/' + id, { ...quiet, params }),
     photos: (signal, params) => read(base + '/photos', signal, params),
+    reorderPhotos: (originalPhotoIds, photoIds) =>
+      request.put(base + '/photos/order', { originalPhotoIds, photoIds }, quiet),
     upload(file, visitId, signal) {
       const body = new FormData()
       body.append('file', file)

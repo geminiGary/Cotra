@@ -16,6 +16,7 @@ import com.cotra.common.ErrorCode;
 import com.cotra.common.TransactionRunner;
 import com.cotra.photo.dto.MovePhotosRequest;
 import com.cotra.photo.dto.PhotoIdsRequest;
+import com.cotra.photo.dto.PhotoOrderRequest;
 import com.cotra.photo.dto.PhotoResponse;
 
 @Service
@@ -113,6 +114,31 @@ public class PhotoService {
                 photoStorageService.load(id, photo.getFilePath());
 
         return new PhotoFile(resource, contentType(photo.getFilePath()));
+    }
+
+    /* ---------------- 保存整趟旅行的照片顺序 ---------------- */
+
+    public void updateOrder(long currentUserId, long tripId, PhotoOrderRequest request) throws SQLException {
+        int id = validateTripId(tripId);
+        if (request == null) {
+            throw new ApiException(ErrorCode.INVALID_INPUT);
+        }
+        List<Integer> original = request.getOriginalPhotoIds();
+        List<Integer> ordered = request.getPhotoIds();
+        // 排序需要全量编号，不受移动或删除时的 50 张上限影响。
+        Set<Integer> originalIds = validatePhotoIds(original);
+        if (!originalIds.equals(validatePhotoIds(ordered))) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "排序前后必须包含相同的照片");
+        }
+
+        transactionRunner.executeWithoutResult(conn -> {
+            lockTrip(conn, id);
+            checkMember(conn, id, currentUserId);
+            if (!original.equals(photoDao.listOrderedIds(conn, id))) {
+                throw new ApiException(ErrorCode.CONFLICT, "照片或顺序已发生变化，请刷新后重新排序");
+            }
+            photoDao.updateOrder(conn, id, ordered);
+        });
     }
 
     /* ---------------- 移动照片分类 ---------------- */
@@ -241,19 +267,19 @@ public class PhotoService {
     }
 
     private List<Integer> normalizePhotoIds(List<Integer> photoIds) {
-
-        if (photoIds == null || photoIds.isEmpty()) {
-            throw new ApiException(
-                    ErrorCode.INVALID_INPUT, "照片编号不能为空"
-            );
-        }
-
-        if (photoIds.size() > MAX_BATCH_SIZE) {
+        if (photoIds != null && photoIds.size() > MAX_BATCH_SIZE) {
             throw new ApiException(
                     ErrorCode.INVALID_INPUT, "一次最多处理50张照片"
             );
         }
+        validatePhotoIds(photoIds);
+        return new ArrayList<>(photoIds);
+    }
 
+    private Set<Integer> validatePhotoIds(List<Integer> photoIds) {
+        if (photoIds == null || photoIds.isEmpty()) {
+            throw new ApiException(ErrorCode.INVALID_INPUT, "照片编号不能为空");
+        }
         Set<Integer> uniqueIds = new HashSet<>();
 
         for (Integer photoId : photoIds) {
@@ -271,7 +297,7 @@ public class PhotoService {
             }
         }
 
-        return new ArrayList<>(photoIds);
+        return uniqueIds;
     }
 
     private void lockTrip(Connection conn, int tripId)

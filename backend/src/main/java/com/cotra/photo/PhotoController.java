@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -20,6 +21,7 @@ import com.cotra.auth.LoginUser;
 import com.cotra.photo.PhotoService.PhotoFile;
 import com.cotra.photo.dto.MovePhotosRequest;
 import com.cotra.photo.dto.PhotoIdsRequest;
+import com.cotra.photo.dto.PhotoOrderRequest;
 import com.cotra.photo.dto.PhotoResponse;
 
 @RestController
@@ -106,6 +108,15 @@ public class PhotoController {
                 .contentType(MediaType.parseMediaType(photoFile.contentType()))
                 .body(photoFile.resource());
     }//读取照片文件内容
+
+    @PutMapping("/api/trips/{tripId}/photos/order")
+    public ResponseEntity<Void> updateOrder(
+            @LoginUser long currentUserId,
+            @PathVariable("tripId") long tripId,
+            @RequestBody PhotoOrderRequest body) throws SQLException {
+        photoService.updateOrder(currentUserId, tripId, body);
+        return ResponseEntity.noContent().build();
+    }
 
     @PostMapping("/api/trips/{tripId}/photos/move")
     public ResponseEntity<List<PhotoResponse>> move(
